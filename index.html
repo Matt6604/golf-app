@@ -181,7 +181,7 @@ function play(){
   $.innerHTML=`<div class="sp"><button class="back" data-a="home">‹ Start</button><span class="mut">${roundTitle(r)}</span></div>
   ${r.others.length?`<div class="seg" style="margin-bottom:10px">${[0,...r.others.map((_,k)=>k+1)].map(k=>`<button data-a="pl" data-v="${k}" class="${k===p?'on':''}">${esc(plName(r,k))}</button>`).join('')}</div>`:''}
   <div class="card hero"><div class="mut">Loch</div><div class="hn">${h+1}</div><div style="font-size:22px;font-weight:700">Par ${par}</div><div class="mut">${r.others.length?esc(plName(r,p))+': ':'Runde: '}${sum} Schläge (${n?sgn(sum-pp):'–'}) · ${i+1}/${ix.length}</div></div>
-  ${getGreen(c,h)?`<div class="card sp"><div><div class="mut">Entfernung zum Grün</div><div id="gd" class="dist" data-lat="${getGreen(c,h).lat}" data-lng="${getGreen(c,h).lng}">…</div></div><span style="font-size:34px">🎯</span></div>`:''}
+  ${getGreen(c,h)?`<div class="card sp"><div><div class="mut">Entfernung zum Grün</div><div id="gd" class="dist" data-lat="${getGreen(c,h).lat}" data-lng="${getGreen(c,h).lng}">…</div><div id="ga" class="mut"></div></div><span style="font-size:34px">🎯</span></div>`:''}
   <div class="step"><button class="sec" data-a="dec" aria-label="Weniger">−</button><div class="big ${s==null?'':s<par?'u':s>par+1?'o':''}">${s==null?'–':s}</div><button data-a="inc" aria-label="Mehr">+</button></div>
   <div class="mut" style="text-align:center;min-height:26px;font-weight:600">${s==null?'Tippe + (startet bei Par '+par+')':scoreName(s,par)}</div>
   ${p===0?`<div class="card" style="margin-top:12px"><div class="sp"><span style="font-weight:700">Putts</span><div class="row sm"><button class="sec" data-a="pdec">−</button><b style="min-width:34px;text-align:center;font-size:26px">${pt==null?'–':pt}</b><button class="sec" data-a="pinc">+</button></div></div>
@@ -239,11 +239,16 @@ document.addEventListener('click',e=>{
     case'resume':go('play',{id});break;
     case'inc':case'dec':{const x=r(),c=course(x.courseId),par=c.pars[idxs(x)[x.cur]];const arr=plScores(x,V.p||0);let s=arr[x.cur];
       if(a==='inc')s=s==null?par:Math.min(s+1,20);else s=s==null?par:Math.max(s-1,1);arr[x.cur]=s;save();render();break}
-    case'shot':{if(!navigator.geolocation){alert_('Dieser Browser bietet keine Standortabfrage.');break}
-      navigator.geolocation.getCurrentPosition(p=>{const c=p.coords,acc=Math.round(c.accuracy);
-        if(S.pend){const m=Math.round(hav(S.pend.lat,S.pend.lng,c.latitude,c.longitude));S.shots=S.shots||[];S.shots.push({club:S.pend.club,m,d:today()});S.lastClub=S.pend.club;S.pend=null;save();alert_(m+' m gemessen (GPS ±'+acc+' m)')}
-        else{const k=document.getElementById('club').value;S.pend={lat:c.latitude,lng:c.longitude,club:k};S.lastClub=k;save();alert_('Abschlagpunkt gemerkt (±'+acc+' m). Geh zum Ball und tippe dort erneut.')}
-        if(V.name==='play')render()},e=>alert_('Standort nicht verfügbar ('+e.message+').'),{enableHighAccuracy:true,timeout:15000,maximumAge:0});break}
+    case'shot':{if(t.dataset.busy)break;t.dataset.busy=1;const lab=t.textContent;
+      getFix((f,err)=>{delete t.dataset.busy;t.textContent=lab;
+        if(!f){alert_('Standort nicht verfügbar ('+err+').');return}
+        if(f.acc>25){alert_('GPS zu ungenau (±'+Math.round(f.acc)+' m), nichts gespeichert. Draußen mit freier Sicht nochmal versuchen.');return}
+        if(S.pend){const m=Math.round(hav(S.pend.lat,S.pend.lng,f.lat,f.lng));S.shots=S.shots||[];S.shots.push({club:S.pend.club,m,d:today()});S.lastClub=S.pend.club;
+          const err2=Math.round(f.acc+(S.pend.acc||0));S.pend=null;save();alert_(m+' m gemessen (Unsicherheit etwa ±'+err2+' m)')}
+        else{const k=document.getElementById('club').value;S.pend={lat:f.lat,lng:f.lng,acc:f.acc,club:k};S.lastClub=k;save();alert_('Abschlagpunkt gemerkt (±'+Math.round(f.acc)+' m). Geh zum Ball und tippe dort erneut.')}
+        if(V.name==='play')render()},
+        b=>{t.textContent='Messe … ±'+Math.round(b)+' m (warte auf bessere Genauigkeit)'});
+      t.textContent='Messe … (bis zu 15 s stillhalten)';break}
     case'shotCancel':S.pend=null;save();render();break;
     case'undoShot':(S.shots||[]).pop();save();render();break;
     case'pl':V.p=+t.dataset.v;render();break;
@@ -346,9 +351,27 @@ function dataView(){
 let MAP=null,WID=null,MT=null,POS=null;
 const CLUBS=['Driver','Holz 3','Holz 5','Hybrid','Eisen 4','Eisen 5','Eisen 6','Eisen 7','Eisen 8','Eisen 9','Pitching Wedge','Sand Wedge','Lob Wedge'];
 function hav(a,b,c,d){const R=6371000,t=x=>x*Math.PI/180,q=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(q))}
-function showGd(){const e=document.getElementById('gd');if(!e||!POS)return;e.textContent=Math.round(hav(POS.latitude,POS.longitude,+e.dataset.lat,+e.dataset.lng))+' m'}
+function getFix(done,prog){
+  if(!navigator.geolocation){done(null,'Dieser Browser bietet keine Standortabfrage.');return}
+  const fx=[];let fin=false,id,to;
+  const finish=()=>{if(fin)return;fin=true;navigator.geolocation.clearWatch(id);clearTimeout(to);
+    if(!fx.length){done(null,'Kein Standortsignal.');return}
+    const best=Math.min(...fx.map(f=>f.a)),use=fx.filter(f=>f.a<=best*1.5+2);let w=0,la=0,ln=0;
+    use.forEach(f=>{const k=1/(f.a*f.a);w+=k;la+=f.la*k;ln+=f.ln*k});done({lat:la/w,lng:ln/w,acc:best,n:use.length})};
+  id=navigator.geolocation.watchPosition(p=>{fx.push({la:p.coords.latitude,ln:p.coords.longitude,a:Math.max(p.coords.accuracy,1)});
+    const best=Math.min(...fx.map(f=>f.a));if(prog)prog(best);if(best<=8&&fx.length>=3)finish()},
+    err=>{if(!fx.length){fin=true;clearTimeout(to);navigator.geolocation.clearWatch(id);done(null,err.message)}},
+    {enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  to=setTimeout(finish,15000)}
+function showGd(){const e=document.getElementById('gd');if(!e)return;const a=document.getElementById('ga');
+  if(!POS){if(a)a.textContent='Suche Standort …';return}
+  e.textContent=Math.round(hav(POS.latitude,POS.longitude,+e.dataset.lat,+e.dataset.lng))+' m';
+  if(a)a.textContent='GPS ±'+Math.round(POS.accuracy)+' m'+(POS.accuracy>25?' · ungenau, geh ins Freie oder warte kurz':'')}
 function greenWatch(){if(WID!=null||!navigator.geolocation)return;
-  try{WID=navigator.geolocation.watchPosition(p=>{POS=p.coords;showGd()},err=>{const e=document.getElementById('gd');if(e)e.textContent='Standort nicht verfügbar'},{enableHighAccuracy:true,maximumAge:2000,timeout:20000})}catch(e){}}
+  try{WID=navigator.geolocation.watchPosition(p=>{const c=p.coords;if(c.accuracy>80&&POS)return;
+      if(POS&&c.accuracy<=POS.accuracy*2+10){const k=Math.min(.7,Math.max(.25,POS.accuracy/(POS.accuracy+c.accuracy)));POS={latitude:POS.latitude+(c.latitude-POS.latitude)*k,longitude:POS.longitude+(c.longitude-POS.longitude)*k,accuracy:Math.min(c.accuracy,POS.accuracy*.9+c.accuracy*.1)}}
+      else POS={latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy};showGd()},
+    err=>{const e=document.getElementById('gd');if(e)e.textContent='Standort nicht verfügbar'},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}catch(e){}}
 function stopMap(){try{if(WID!=null&&navigator.geolocation)navigator.geolocation.clearWatch(WID)}catch(e){}WID=null;if(MAP){MAP.remove();MAP=null}MT=null}
 function mapView(){
   const r=S.rounds.find(x=>x.id===V.id),c=course(r.courseId),h=idxs(r)[r.cur];
@@ -372,9 +395,9 @@ function mapView(){
   WID=navigator.geolocation.watchPosition(p=>{me=L.latLng(p.coords.latitude,p.coords.longitude);
     if(meM)meM.setLatLng(me);else meM=L.circleMarker(me,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(MAP);
     if(first&&!g){MAP.setView(me,18);first=false}
-    const el=document.getElementById('mi');if(el)el.textContent='Standort aktiv · Genauigkeit ±'+Math.round(p.coords.accuracy)+' m';upd()},
+    const el=document.getElementById('mi');if(el)el.textContent='Standort aktiv · Genauigkeit ±'+Math.round(p.coords.accuracy)+' m'+(p.coords.accuracy>25?' (ungenau: draußen mit freier Sicht besser)':'');upd()},
     err=>{const el=document.getElementById('mi');if(el)el.textContent='Standort nicht verfügbar ('+err.message+'). Erlaube in Safari den Standortzugriff für diese Seite.'},
-    {enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+    {enableHighAccuracy:true,maximumAge:0,timeout:20000});
 }
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 render();

@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Golf-Scorekarte</title>
+<meta name="claude:search" content="Mobile Golf-Scorekarte: Golfplätze anlegen, eine Runde mit 9 oder 18 Löchern starten, Schläge pro Loch eintragen und die Runde später fortführen. Man kann markieren, ob die Runde für das Handicap zählt. Grünes, schlichtes Handy-Layout.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Golf">
+<meta name="theme-color" content="#14532d">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--g:#14532d;--g2:#dcefe2;--ink:#0b1a10;--mut:#44564a;--line:#b9c9be;--bg:#f2f6f3;--red:#a31b13}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:18px/1.4 -apple-system,system-ui,sans-serif;color:var(--ink);background:var(--bg);padding:env(safe-area-inset-top) 0 0}
+main{max-width:560px;margin:0 auto;padding:14px 14px calc(24px + env(safe-area-inset-bottom))}
+h1{font-size:28px;margin:6px 0 14px;letter-spacing:-.3px}h2{font-size:20px;margin:24px 0 10px}
+.card{background:#fff;border:2px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.card[data-a]{cursor:pointer}
+button{font:inherit;font-weight:700;border:0;border-radius:16px;padding:0 18px;min-height:58px;background:var(--g);color:#fff}
+button:active{filter:brightness(.88)}
+button.sec{background:var(--g2);color:var(--g)}button.del{background:#fbe4e2;color:var(--red)}
+button.full{width:100%}button:disabled{opacity:.35}
+input,select{font:inherit;width:100%;min-height:54px;padding:10px 12px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink)}
+label{display:block;font-size:15px;font-weight:600;color:var(--mut);margin:14px 0 6px}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
+.mut{color:var(--mut);font-size:16px}.sp{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.chk{display:flex;gap:12px;align-items:center;margin-top:18px}.chk input{width:28px;height:28px;min-height:0;flex:none}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;background:#fff;color:var(--ink);border:2px solid var(--line)}.seg button.on{background:var(--g);color:#fff;border-color:var(--g)}
+.big{font-size:104px;font-weight:800;text-align:center;line-height:1;min-width:130px}
+.big.u{color:#0a7a3d}.big.o{color:var(--red)}
+.step{display:flex;align-items:center;justify-content:center;gap:20px;margin:14px 0 6px}
+.step button{width:96px;height:96px;font-size:48px;border-radius:50%;padding:0}
+.hero{text-align:center}.hero .hn{font-size:56px;font-weight:800;line-height:1}
+.pars{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.pars input{padding:6px 0;text-align:center;min-height:50px}
+table{width:100%;border-collapse:collapse;font-size:17px;text-align:center}
+th,td{padding:9px 3px;border-bottom:1px solid var(--line)}
+td.b{background:#ffe9b0}td.e{background:#bfe6cc;font-weight:800}td.d{background:#f8c9c5}
+.tag{font-size:14px;font-weight:700;background:var(--g2);color:var(--g);padding:4px 12px;border-radius:99px}
+.back{background:none;color:var(--g);padding:0;min-height:48px;font-size:18px}
+.idx{font-size:72px;font-weight:800;text-align:center;color:var(--g)}
+.used{background:var(--g);color:#fff}
+.bar{position:sticky;bottom:0;margin:16px -14px 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 22%)}
+#map{height:48vh;min-height:280px;border-radius:18px;border:2px solid var(--line);margin:8px 0}
+.dist{font-size:44px;font-weight:800;color:var(--g);line-height:1.1}
+
+/* ---- Optik: iOS-Stil ---- */
+:root{--sh:0 1px 2px rgba(10,40,20,.06),0 6px 18px rgba(10,40,20,.07)}
+body{background:linear-gradient(180deg,#e6f1e9 0,var(--bg) 220px) no-repeat,var(--bg);font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+.card{border:0;box-shadow:var(--sh);border-radius:22px}
+button{border-radius:18px;box-shadow:0 1px 2px rgba(10,40,20,.12);transition:transform .08s}
+button:active{transform:scale(.97)}
+button.sec,button.del,.back,.seg button{box-shadow:none}
+button:not(.sec):not(.del):not(.back):not(.seg button){background:linear-gradient(180deg,#1d6b3b,#14532d)}
+input,select{border:0;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line),0 1px 2px rgba(10,40,20,.04);border-radius:16px}
+input:focus,select:focus{outline:none;box-shadow:inset 0 0 0 2.5px var(--g)}
+h1{font-size:32px;font-weight:800}
+h2{font-size:14px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut);margin:26px 4px 8px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:22px 22px;margin:4px 0 16px;border-radius:26px;color:#fff;background:radial-gradient(circle at 85% 20%,rgba(255,255,255,.18),transparent 45%),linear-gradient(135deg,#1f7a44,#0f3d22);box-shadow:0 10px 26px rgba(15,61,34,.28)}
+.top-s{font-size:14px;opacity:.8;font-weight:600}.top-t{font-size:26px;font-weight:800}.top-n{font-size:52px;font-weight:800;line-height:1}
+.hero{background:linear-gradient(180deg,#fff,#f3f9f5)}
+.hero .hn{color:var(--g)}
+.tag{background:#e3f1e8}
+.bar{background:linear-gradient(transparent,rgba(242,246,243,.96) 28%);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.step button{box-shadow:0 6px 16px rgba(15,61,34,.22)}
+table th{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut)}
+tr:last-child td,tr:last-child th{border-bottom:0}
+#map{box-shadow:var(--sh);border:0}
+@media (prefers-color-scheme:dark){
+:root{--ink:#eef5f0;--mut:#a6b8ac;--line:#33463a;--bg:#0c140f;--g:#6fd08f;--g2:#1c3324;--red:#ff8a80;--sh:0 1px 2px rgba(0,0,0,.4)}
+body{background:linear-gradient(180deg,#12261a 0,var(--bg) 220px) no-repeat,var(--bg)}
+.card,.hero,input,select,.seg button{background:#16211a;color:var(--ink)}
+.seg button.on,button:not(.sec):not(.del):not(.back):not(.seg button){background:#2f9c58;color:#fff}
+button.del{background:#3a1d1b}
+td.b{background:#4a3d12}td.e{background:#1d4a2c}td.d{background:#4a1f1c}
+.tag.used,.used{background:#2f9c58;color:#fff}
+.bar{background:linear-gradient(transparent,rgba(12,20,15,.96) 28%)}
+.big.u{color:#6fd08f}
+}
+textarea{font:14px ui-monospace,Menlo,monospace;width:100%;min-height:150px;border:0;border-radius:16px;padding:12px;box-shadow:inset 0 0 0 1.5px var(--line);background:#fff;color:var(--ink)}
+.sm button{min-height:52px;width:60px;padding:0;font-size:28px;flex:none}.sm{flex:none;gap:8px}
+@media (prefers-color-scheme:dark){textarea{background:#16211a}}
+</style>
+</head>
+<body><main id="app"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const KEY='golf-v1';
+let S={courses:[],rounds:[]};
+try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}
+// Mitgelieferte Plätze: werden einmal angelegt, bestehende Daten bleiben unberührt, gelöschte kommen nicht zurück.
+const SEED=[
+ {id:'seed-renneshof-gelb',group:'renneshof',name:'Golfpark Renneshof, Willich (Gelb)',cr:65.6,slope:108},
+ {id:'seed-renneshof-rot',group:'renneshof',name:'Golfpark Renneshof, Willich (Rot)',cr:67.0,slope:113}];
+(function(){S.seeded=S.seeded||[];
+ SEED.forEach(s=>{if(S.seeded.includes(s.id))return;S.seeded.push(s.id);
+  if(!S.courses.some(c=>c.id===s.id))S.courses.push({...s,pars:[4,4,3,5,3,4,4,4,4,4,4,4,4,3,4,4,3,5],si:[5,7,9,3,11,13,15,17,1,4,10,14,12,16,8,6,18,2]})});
+ S.courses.forEach(c=>{if(/^seed-renneshof/.test(c.id))c.group='renneshof'});
+ S.greens=S.greens||{};
+ S.courses.forEach(c=>{if(c.greens){const k=gk(c);S.greens[k]=Object.assign({},c.greens,S.greens[k]);delete c.greens}});
+ try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}})();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=document.getElementById('app');
+let V={name:'home'};   // aktuelle Ansicht
+const go=(name,o={})=>{stopMap();V={name,...o};render();scrollTo(0,0)};
+const gk=c=>c.group||c.id;
+const getGreen=(c,h)=>((S.greens||{})[gk(c)]||{})[h];
+const setGreen=(c,h,v)=>{S.greens=S.greens||{};const k=gk(c);S.greens[k]=S.greens[k]||{};if(v)S.greens[k][h]=v;else delete S.greens[k][h]};
+const course=id=>S.courses.find(c=>c.id===id);
+const idxs=r=>r.holes===18?[...Array(18).keys()]:(r.nine==='back'?[9,10,11,12,13,14,15,16,17]:[0,1,2,3,4,5,6,7,8]);
+const fmtD=d=>new Date(d+'T12:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function stats(r){const c=course(r.courseId);const ix=idxs(r);let sum=0,par=0,n=0;
+  ix.forEach((h,i)=>{const s=r.scores[i];if(s!=null){sum+=s;par+=c.pars[h];n++}});return{sum,par,n,total:ix.length,diff:sum-par}}
+const sgn=n=>n>0?'+'+n:n===0?'±0':String(n);
+const roundTitle=r=>{const c=course(r.courseId);return esc(c?c.name:'?')+' · '+r.holes+' Loch'+(r.holes===9?(r.nine==='back'?' (hinten)':' (vorne)'):'')};
+
+function render(){({home,courses,courseEdit,newRound,play,card,stats:statsView,map:mapView,data:dataView}[V.name])()}
+
+function home(){
+  const A0=calcAll(),open=S.rounds.filter(r=>!r.finished),done=S.rounds.filter(r=>r.finished).sort((a,b)=>b.date.localeCompare(a.date));
+  $.innerHTML=`<div class="top"><div><div class="top-s">Golf-Scorekarte</div><div class="top-t">${A0.idx==null?'Willkommen':'Handicap-Index'}</div></div>${A0.idx==null?'<div class="top-n">⛳</div>':'<div class="top-n">'+A0.idx.toFixed(1)+'</div>'}</div>
+  <button class="full" data-a="newRound" ${S.courses.length?'':'disabled'}>Neue Runde starten</button>
+  ${S.courses.length?'':'<p class="mut">Lege zuerst einen Golfplatz an.</p>'}
+  <button class="full sec" style="margin-top:8px" data-a="stats">Handicap &amp; Statistik${(()=>{const i=calcAll().idx;return i==null?'':' · HCP '+i.toFixed(1)})()}</button>
+  <button class="full sec" style="margin-top:8px" data-a="data">Daten sichern &amp; wiederherstellen</button>
+  <button class="full sec" style="margin-top:8px" data-a="courses">Golfplätze (${S.courses.length})</button>
+  ${open.length?'<h2>Laufende Runden</h2>'+open.map(r=>{const s=stats(r);return`<div class="card sp"><div><b>${roundTitle(r)}</b><div class="mut">${fmtD(r.date)} · ${s.n}/${s.total} Löcher</div></div><div style="display:flex;gap:8px;flex-direction:column"><button data-a="resume" data-id="${r.id}">Fortführen</button><button class="del" style="min-height:44px" data-a="delRound" data-id="${r.id}">Löschen</button></div></div>`}).join(''):''}
+  ${done.length?'<h2>Beendete Runden</h2>'+done.map(r=>{const s=stats(r);return`<div class="card sp" data-a="card" data-id="${r.id}"><div><b>${roundTitle(r)}</b><div class="mut">${fmtD(r.date)} · ${s.sum} Schläge (${sgn(s.diff)})</div></div><span class="tag">${r.hcp?'Handicap':'ohne HCP'}</span></div>`}).join(''):''}`;
+}
+
+function courses(){
+  $.innerHTML=`<button class="back" data-a="home">‹ Zurück</button><h1>Golfplätze</h1>
+  ${S.courses.map(c=>`<div class="card sp" data-a="editCourse" data-id="${c.id}"><div><b>${esc(c.name)}</b><div class="mut">Par ${c.pars.reduce((a,b)=>a+b,0)} · CR ${c.cr} · Slope ${c.slope}</div></div><span class="mut">Bearbeiten ›</span></div>`).join('')||'<p class="mut">Noch kein Platz angelegt.</p>'}
+  <button class="full" data-a="editCourse">+ Platz hinzufügen</button>`;
+}
+
+function courseEdit(){
+  const c=V.id?course(V.id):{name:'',cr:72,slope:113,pars:Array(18).fill(4)};
+  $.innerHTML=`<button class="back" data-a="courses">‹ Zurück</button><h1>${V.id?'Platz bearbeiten':'Neuer Platz'}</h1>
+  <label>Name</label><input id="cn" value="${esc(c.name)}" placeholder="z. B. GC Musterstadt">
+  <div class="row"><div><label>Course Rating (18 Loch)</label><input id="cr" type="number" step="0.1" value="${c.cr}"></div>
+  <div><label>Slope Rating</label><input id="sl" type="number" min="55" max="155" value="${c.slope}"></div></div>
+  <label>Par pro Loch</label><div class="pars">${c.pars.map((p,i)=>`<div><div class="mut" style="text-align:center;font-size:11px">${i+1}</div><input class="par" type="number" min="3" max="6" value="${p}"></div>`).join('')}</div>
+  <label>Vorgabe-Index (Stroke Index 1–18) pro Loch, für die Handicap-Berechnung</label><div class="pars">${(c.si||c.pars.map((_,i)=>i+1)).map((p,i)=>`<div><div class="mut" style="text-align:center;font-size:11px">${i+1}</div><input class="si" type="number" min="1" max="18" value="${p}"></div>`).join('')}</div>
+  <p class="mut">Für 9-Loch-Runden wird das halbe Course Rating verwendet, bei gleichem Slope. Echte 9-Loch-Werte kommen mit der Handicap-Berechnung.</p>
+  <button class="full" data-a="saveCourse">Speichern</button>
+  ${V.id?'<button class="full del" style="margin-top:8px" data-a="delCourse">Platz löschen</button>':''}`;
+}
+
+function newRound(){
+  const o=V.o||(V.o={courseId:S.courses[0].id,holes:18,nine:'front',hcp:true,date:today()});
+  $.innerHTML=`<button class="back" data-a="home">‹ Zurück</button><h1>Neue Runde</h1>
+  <label>Platz</label><select id="rc">${S.courses.map(c=>`<option value="${c.id}" ${c.id===o.courseId?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+  <label>Datum</label><input id="rd" type="date" value="${o.date}">
+  <label>Löcher</label><div class="seg"><button data-a="holes" data-v="9" class="${o.holes===9?'on':''}">9 Loch</button><button data-a="holes" data-v="18" class="${o.holes===18?'on':''}">18 Loch</button></div>
+  ${o.holes===9?`<label>Welche 9?</label><div class="seg"><button data-a="nine" data-v="front" class="${o.nine==='front'?'on':''}">Vordere (1–9)</button><button data-a="nine" data-v="back" class="${o.nine==='back'?'on':''}">Hintere (10–18)</button></div>`:''}
+  <label>Mitspieler (optional, mit Komma getrennt, max. 3)</label><input id="rp" value="${esc(o.pl||'')}" placeholder="z. B. Anna, Ben">
+  <label class="chk"><input id="rh" type="checkbox" ${o.hcp?'checked':''}><span style="color:var(--ink);font-size:16px">Runde ist handicap-relevant</span></label>
+  <button class="full" style="margin-top:20px" data-a="startRound">Runde starten</button>`;
+}
+
+function strokesFor(r,idx){const c=course(r.courseId),ix=idxs(r),n=ix.length,cr=n===9?c.cr/2:c.cr,si=c.si||c.pars.map((_,i)=>i+1);
+  const par=ix.reduce((a,h)=>a+c.pars[h],0),ch=Math.max(0,Math.round((n===9?idx/2:idx)*c.slope/113+(cr-par))),order=[...ix].sort((a,b)=>si[a]-si[b]);
+  return ix.map(h=>Math.floor(ch/n)+(order.indexOf(h)+1<=ch%n?1:0))}
+function stableford(r,scores,idx){const c=course(r.courseId),ix=idxs(r),sk=idx==null?null:strokesFor(r,idx);let net=0,gross=0;
+  ix.forEach((h,i)=>{if(scores[i]==null)return;const par=c.pars[h];gross+=Math.max(0,2+par-scores[i]);net+=Math.max(0,2+par+(sk?sk[i]:0)-scores[i])});return{net,gross,hasNet:sk!=null}}
+const plName=(r,p)=>p===0?'Ich':r.others[p-1].name;
+const plScores=(r,p)=>p===0?r.scores:r.others[p-1].scores;
+function play(){
+  const r=S.rounds.find(x=>x.id===V.id),c=course(r.courseId),ix=idxs(r),i=r.cur,h=ix[i],par=c.pars[h],p=V.p||0,arr=plScores(r,p),s=arr[i];
+  r.others=r.others||[];r.putts=r.putts||Array(ix.length).fill(null);r.fw=r.fw||Array(ix.length).fill(null);
+  let sum=0,pp=0,n=0;ix.forEach((hh,k)=>{if(arr[k]!=null){sum+=arr[k];pp+=c.pars[hh];n++}});
+  const pt=r.putts[i],fw=r.fw[i];
+  $.innerHTML=`<div class="sp"><button class="back" data-a="home">‹ Start</button><span class="mut">${roundTitle(r)}</span></div>
+  ${r.others.length?`<div class="seg" style="margin-bottom:10px">${[0,...r.others.map((_,k)=>k+1)].map(k=>`<button data-a="pl" data-v="${k}" class="${k===p?'on':''}">${esc(plName(r,k))}</button>`).join('')}</div>`:''}
+  <div class="card hero"><div class="mut">Loch</div><div class="hn">${h+1}</div><div style="font-size:22px;font-weight:700">Par ${par}</div><div class="mut">${r.others.length?esc(plName(r,p))+': ':'Runde: '}${sum} Schläge (${n?sgn(sum-pp):'–'}) · ${i+1}/${ix.length}</div></div>
+  ${getGreen(c,h)?`<div class="card sp"><div><div class="mut">Entfernung zum Grün</div><div id="gd" class="dist" data-lat="${getGreen(c,h).lat}" data-lng="${getGreen(c,h).lng}">…</div></div><span style="font-size:34px">🎯</span></div>`:''}
+  <div class="step"><button class="sec" data-a="dec" aria-label="Weniger">−</button><div class="big ${s==null?'':s<par?'u':s>par+1?'o':''}">${s==null?'–':s}</div><button data-a="inc" aria-label="Mehr">+</button></div>
+  <div class="mut" style="text-align:center;min-height:26px;font-weight:600">${s==null?'Tippe + (startet bei Par '+par+')':scoreName(s,par)}</div>
+  ${p===0?`<div class="card" style="margin-top:12px"><div class="sp"><span style="font-weight:700">Putts</span><div class="row sm"><button class="sec" data-a="pdec">−</button><b style="min-width:34px;text-align:center;font-size:26px">${pt==null?'–':pt}</b><button class="sec" data-a="pinc">+</button></div></div>
+  ${par>=4?`<div class="sp" style="margin-top:10px"><span style="font-weight:700">Fairway getroffen</span><div class="seg" style="min-width:150px"><button data-a="fw" data-v="1" class="${fw===true?'on':''}">Ja</button><button data-a="fw" data-v="0" class="${fw===false?'on':''}">Nein</button></div></div>`:''}</div>`:''}
+  ${p===0?`<div class="card"><div style="font-weight:700;margin-bottom:8px">Schlagweite messen</div>
+  <select id="club" ${S.pend?'disabled':''}>${CLUBS.map(k=>`<option ${k===(S.pend?S.pend.club:S.lastClub)?'selected':''}>${k}</option>`).join('')}</select>
+  <button class="full ${S.pend?'':'sec'}" style="margin-top:8px" data-a="shot">${S.pend?'📍 Landepunkt hier: Weite messen':'📍 Abschlagpunkt hier merken'}</button>
+  ${S.pend?'<button class="full del" style="margin-top:8px" data-a="shotCancel">Messung verwerfen</button>':''}</div>`:''}
+  <div class="row" style="margin-top:14px"><button class="sec" data-a="map">🛰 Karte</button><button class="sec" data-a="card" data-id="${r.id}">Scorekarte</button></div>
+  <button class="full del" style="margin-top:10px" data-a="delRound" data-id="${r.id}">Runde abbrechen &amp; löschen</button>
+  <div class="bar"><div class="row"><button class="sec" data-a="prev" ${i===0?'disabled':''}>‹ Zurück</button>${i<ix.length-1?'<button data-a="next">Weiter ›</button>':'<button data-a="finish">Runde beenden</button>'}</div></div>`;
+  if(getGreen(c,h)){greenWatch();showGd()}
+}
+function scoreName(s,p){if(s===1)return'Hole-in-one!';const d=s-p;return d<=-3?'Albatros':d===-2?'Eagle':d===-1?'Birdie':d===0?'Par':d===1?'Bogey':d===2?'Doppelbogey':'+'+d}
+
+function card(){
+  const r=S.rounds.find(x=>x.id===(V.id)),c=course(r.courseId),ix=idxs(r),st=stats(r),oth=r.others||[],idx=calcAll().idx;
+  const cls=(s,p)=>s===1||s-p<=-1?'e':s-p===1?'b':s-p>=2?'d':'';
+  const all=[{n:'Ich',sc:r.scores},...oth.map(o=>({n:o.name,sc:o.scores}))];
+  const rows=ix.map((h,i)=>`<tr><td>${h+1}</td><td>${c.pars[h]}</td>${all.map(a=>a.sc[i]==null?'<td></td>':`<td class="${cls(a.sc[i],c.pars[h])}">${a.sc[i]}</td>`).join('')}</tr>`).join('');
+  const sums=all.map(a=>a.sc.reduce((x,y)=>x+(y||0),0));
+  const sf=all.map((a,k)=>stableford(r,a.sc,k===0?idx:null));
+  $.innerHTML=`<button class="back" data-a="${r.finished?'home':'resume'}" data-id="${r.id}">‹ Zurück</button><h1>${roundTitle(r)}</h1>
+  <p class="mut">${fmtD(r.date)} · <span class="tag">${r.hcp?'handicap-relevant':'nicht handicap-relevant'}</span></p>
+  <div class="card"><table><tr><th>Loch</th><th>Par</th>${all.map(a=>`<th>${esc(a.n)}</th>`).join('')}</tr>${rows}
+  <tr><th>Σ</th><th>${st.par}</th>${sums.map(x=>`<th>${x}</th>`).join('')}</tr></table></div>
+  <div class="card"><div class="sp"><span>Ich: Abstand zu Par</span><b>${st.n?sgn(st.diff):'–'}</b></div>
+  <div class="sp"><span>Stableford ${sf[0].hasNet?'netto':'brutto'}</span><b>${sf[0].hasNet?sf[0].net:sf[0].gross} Punkte</b></div>
+  ${sf[0].hasNet?`<div class="sp"><span>Stableford brutto</span><b>${sf[0].gross} Punkte</b></div>`:''}
+  ${oth.map((o,k)=>`<div class="sp"><span>${esc(o.name)}: Stableford brutto</span><b>${sf[k+1].gross} Punkte</b></div>`).join('')}
+  ${idx==null?'<p class="mut">Netto-Stableford gibt es, sobald du einen Handicap-Index hast (aktueller Index, ohne Mitspieler).</p>':'<p class="mut">Netto mit deinem aktuellen Index '+idx.toFixed(1)+'.</p>'}</div>
+  ${r.finished?`<button class="full" data-a="reopen" data-id="${r.id}">Runde wieder öffnen</button>`:''}
+  <button class="full del" style="margin-top:8px" data-a="delRound" data-id="${r.id}">Runde ${r.finished?'löschen':'abbrechen &amp; löschen'}</button>`;
+}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,id=t.dataset.id;
+  const r=()=>S.rounds.find(x=>x.id===(V.id));
+  switch(a){
+    case'home':go('home');break;
+    case'courses':go('courses');break;
+    case'editCourse':go('courseEdit',{id});break;
+    case'saveCourse':{const name=document.getElementById('cn').value.trim(),cr=parseFloat(document.getElementById('cr').value),slope=parseInt(document.getElementById('sl').value),
+      pars=[...document.querySelectorAll('.par')].map(i=>parseInt(i.value)),si=[...document.querySelectorAll('.si')].map(i=>parseInt(i.value));
+      if(!name||!(cr>0)||!(slope>=55&&slope<=155)||pars.some(p=>!(p>=3&&p<=6))||new Set(si).size!==18||si.some(p=>!(p>=1&&p<=18))){alert_('Bitte Name, Rating (>0), Slope (55–155), Par 3–6 und Stroke Index (1–18, jeweils einmal) prüfen.');break}
+      if(V.id){Object.assign(course(V.id),{name,cr,slope,pars,si})}else S.courses.push({id:uid(),name,cr,slope,pars,si});
+      save();go('courses');break}
+    case'delCourse':if(S.rounds.some(x=>x.courseId===V.id)){alert_('Der Platz wird noch von Runden verwendet und kann nicht gelöscht werden.');break}
+      S.courses=S.courses.filter(c=>c.id!==V.id);save();go('courses');break;
+    case'newRound':go('newRound');break;
+    case'holes':syncNew();V.o.holes=+t.dataset.v;render();break;
+    case'nine':syncNew();V.o.nine=t.dataset.v;render();break;
+    case'startRound':{syncNew();const o=V.o,n=o.holes;const nr={id:uid(),courseId:o.courseId,date:o.date||today(),holes:n,nine:n===9?o.nine:null,hcp:o.hcp,scores:Array(n).fill(null),cur:0,finished:false,others:(o.pl||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,3).map(name=>({name,scores:Array(n).fill(null)})),putts:Array(n).fill(null),fw:Array(n).fill(null)};
+      S.rounds.push(nr);save();go('play',{id:nr.id});break}
+    case'resume':go('play',{id});break;
+    case'inc':case'dec':{const x=r(),c=course(x.courseId),par=c.pars[idxs(x)[x.cur]];const arr=plScores(x,V.p||0);let s=arr[x.cur];
+      if(a==='inc')s=s==null?par:Math.min(s+1,20);else s=s==null?par:Math.max(s-1,1);arr[x.cur]=s;save();render();break}
+    case'shot':{if(!navigator.geolocation){alert_('Dieser Browser bietet keine Standortabfrage.');break}
+      navigator.geolocation.getCurrentPosition(p=>{const c=p.coords,acc=Math.round(c.accuracy);
+        if(S.pend){const m=Math.round(hav(S.pend.lat,S.pend.lng,c.latitude,c.longitude));S.shots=S.shots||[];S.shots.push({club:S.pend.club,m,d:today()});S.lastClub=S.pend.club;S.pend=null;save();alert_(m+' m gemessen (GPS ±'+acc+' m)')}
+        else{const k=document.getElementById('club').value;S.pend={lat:c.latitude,lng:c.longitude,club:k};S.lastClub=k;save();alert_('Abschlagpunkt gemerkt (±'+acc+' m). Geh zum Ball und tippe dort erneut.')}
+        if(V.name==='play')render()},e=>alert_('Standort nicht verfügbar ('+e.message+').'),{enableHighAccuracy:true,timeout:15000,maximumAge:0});break}
+    case'shotCancel':S.pend=null;save();render();break;
+    case'undoShot':(S.shots||[]).pop();save();render();break;
+    case'pl':V.p=+t.dataset.v;render();break;
+    case'pinc':case'pdec':{const x=r();let q=x.putts[x.cur];q=a==='pinc'?(q==null?2:Math.min(q+1,9)):(q==null?2:Math.max(q-1,0));x.putts[x.cur]=q;save();render();break}
+    case'fw':{const x=r(),v=t.dataset.v==='1';x.fw[x.cur]=x.fw[x.cur]===v?null:v;save();render();break}
+    case'next':r().cur++;save();render();break;
+    case'prev':r().cur--;save();render();break;
+    case'finish':{const x=r();if([x.scores,...(x.others||[]).map(o=>o.scores)].some(a=>a.some(s=>s==null))){alert_('Es fehlen noch Schläge bei einigen Löchern.');break}x.finished=true;save();go('card',{id:x.id});break}
+    case'card':go('card',{id});break;
+    case'stats':go('stats');break;
+    case'data':go('data');break;
+    case'copyData':{const ta=document.getElementById('exp');ta.select();let ok=false;try{navigator.clipboard.writeText(ta.value).then(()=>alert_('Kopiert. Füge den Text in Notizen oder eine Nachricht an dich selbst ein.'),()=>alert_('Kopieren nicht erlaubt: Text markieren und manuell kopieren.'));ok=true}catch(e){}if(!ok)alert_('Kopieren nicht erlaubt: Text markieren und manuell kopieren.');break}
+    case'importData':{const txt=document.getElementById('imp').value.trim();let d;try{d=JSON.parse(txt)}catch(e){}
+      if(!d||!Array.isArray(d.courses)||!Array.isArray(d.rounds)){alert_('Das sieht nicht nach einer gültigen Sicherung aus.');break}
+      if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Alle aktuellen Daten ersetzen? Nochmal tippen';break}
+      S=d;S.seeded=S.seeded||[];save();alert_('Daten wiederhergestellt.');go('home');break}
+    case'map':go('map',{id:V.id});break;
+    case'saveGreen':{const x=r(),c=course(x.courseId),h=idxs(x)[x.cur];if(!MT){alert_('Tippe zuerst auf die Karte, um das Grün zu markieren.');break}setGreen(c,h,{lat:MT.lat,lng:MT.lng});save();alert_('Grün für Loch '+(h+1)+' gespeichert (für alle Runden auf diesem Platz).');go('map',{id:V.id});break}
+    case'delGreen':{const x=r(),c=course(x.courseId),h=idxs(x)[x.cur];setGreen(c,h,null);save();go('map',{id:V.id});break}
+    case'reopen':{const x=S.rounds.find(q=>q.id===id);x.finished=false;x.cur=0;save();go('play',{id});break}
+    case'delRound':if(t.dataset.sure){S.rounds=S.rounds.filter(x=>x.id!==id);save();go('home')}else{t.dataset.sure=1;t.textContent='Wirklich löschen? Nochmal tippen'}break;
+  }
+});
+function syncNew(){const o=V.o;if(!o)return;const g=i=>document.getElementById(i);if(g('rc')){o.courseId=g('rc').value;o.date=g('rd').value;o.hcp=g('rh').checked;o.pl=g('rp').value}}
+let toastT;function alert_(m){let d=document.getElementById('toast');if(!d){d=document.createElement('div');d.id='toast';d.style.cssText='position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:#17231b;color:#fff;padding:12px 14px;border-radius:12px;text-align:center';document.body.appendChild(d)}
+  d.textContent=m;d.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>d.style.display='none',3500)}
+
+// ---------- Handicap (WHS, vereinfacht) ----------
+function getIdx(all){const L=all.slice(-20).map(x=>x.d),n=L.length;if(n<3)return null;
+  const t=tbl(n),best=[...L].sort((a,b)=>a-b).slice(0,t[0]);
+  return Math.min(54,Math.round((best.reduce((a,b)=>a+b,0)/best.length+t[1])*10)/10)}
+function tbl(n){return n<=3?[1,-2]:n===4?[1,-1]:n===5?[1,0]:n===6?[2,-1]:n<=8?[2,0]:n<=11?[3,0]:n<=14?[4,0]:n<=16?[5,0]:n<=18?[6,0]:n===19?[7,0]:[8,0]}
+function roundDiff(r,idx){const c=course(r.courseId),ix=idxs(r),n=ix.length;
+  const cr=n===9?c.cr/2:c.cr,slope=c.slope,si=c.si||c.pars.map((_,i)=>i+1);
+  const par=ix.reduce((a,h)=>a+c.pars[h],0);let ch=null;
+  if(idx!=null)ch=Math.max(0,Math.round((n===9?idx/2:idx)*slope/113+(cr-par)));
+  const order=[...ix].sort((a,b)=>si[a]-si[b]);let ags=0;
+  ix.forEach((h,i)=>{const rank=order.indexOf(h)+1;const st=ch==null?null:Math.floor(ch/n)+(rank<=ch%n?1:0);
+    const cap=st==null?c.pars[h]+5:c.pars[h]+2+st;ags+=Math.min(r.scores[i],cap)});
+  return{ags,d:113/slope*(ags-cr),ch}}
+function calcAll(){
+  const rs=S.rounds.filter(r=>r.finished&&r.hcp&&course(r.courseId)).sort((a,b)=>a.date.localeCompare(b.date));
+  let diffs=[],idx=null,pend=null,hist=[];const ex=i=>0.52*i+1.2;
+  const push=(d,date)=>{diffs.push({d:Math.round(d*10)/10,date});const n=getIdx(diffs);if(n!=null){idx=n;hist.push({date,idx})}};
+  for(const r of rs){
+    if(idx!=null&&pend){push(pend.d+ex(idx),pend.date);pend=null}
+    const e=roundDiff(r,idx);
+    if(r.holes===18)push(e.d,r.date);
+    else if(idx!=null)push(e.d+ex(idx),r.date);
+    else if(pend){push(pend.d+e.d,r.date);pend=null}else pend={d:e.d,date:r.date};
+  }
+  if(idx!=null&&pend){push(pend.d+ex(idx),pend.date);pend=null}
+  return{idx,diffs,hist,pend:!!pend,rounds:rs.length}}
+function chart(hist){if(hist.length<2)return'';const W=320,H=110,v=hist.map(x=>x.idx),mn=Math.min(...v)-1,mx=Math.max(...v)+1;
+  const pts=v.map((y,i)=>[10+i*(W-20)/(v.length-1),H-10-(y-mn)/(mx-mn)*(H-20)]);
+  return`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Verlauf des Handicap-Index"><polyline fill="none" stroke="#1f6b3a" stroke-width="2.5" points="${pts.map(p=>p.join(',')).join(' ')}"/>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#1f6b3a"/>`).join('')}<text x="4" y="12" font-size="11" fill="#66756b">${mx.toFixed(1)}</text><text x="4" y="${H-2}" font-size="11" fill="#66756b">${mn.toFixed(1)}</text></svg>`}
+
+function statsView(){
+  const A=calcAll(),fin=S.rounds.filter(r=>r.finished&&course(r.courseId));
+  const last=A.diffs.slice(-20),t=tbl(last.length),usedIdx=new Set(last.map((x,i)=>[x.d,i]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,t[0]).map(x=>x[1]));
+  const cnt={e:0,b:0,p:0,bo:0,d:0};let n18=[],per={};
+  fin.forEach(r=>{const c=course(r.courseId),ix=idxs(r),s=stats(r);
+    ix.forEach((h,i)=>{const d=r.scores[i]-c.pars[h];if(d<=-2||r.scores[i]===1)cnt.e++;else if(d===-1)cnt.b++;else if(d===0)cnt.p++;else if(d===1)cnt.bo++;else cnt.d++});
+    if(r.holes===18)n18.push(s.sum);(per[c.id]=per[c.id]||{n:0,tot:0,m:0,best:null}).n++;
+    if(r.holes===18){per[c.id].m++;per[c.id].tot+=s.sum;per[c.id].best=per[c.id].best==null?s.sum:Math.min(per[c.id].best,s.sum)}});
+  let pu=[],gi=0,gn=0,fh=0,fn=0;
+  fin.forEach(r=>{const c=course(r.courseId),ix=idxs(r);if(!r.putts)return;let rp=0,k=0;
+    ix.forEach((hh,i)=>{const q=r.putts[i];if(q!=null){rp+=q;k++;gn++;if(r.scores[i]-q<=c.pars[hh]-2)gi++}
+      if(r.fw&&r.fw[i]!=null&&c.pars[hh]>=4){fn++;if(r.fw[i])fh++}});
+    if(k===ix.length)pu.push(rp*(18/ix.length))});
+  const tot=cnt.e+cnt.b+cnt.p+cnt.bo+cnt.d,pc=x=>tot?Math.round(100*x/tot)+' %':'–';
+  $.innerHTML=`<button class="back" data-a="home">‹ Zurück</button><h1>Handicap &amp; Statistik</h1>
+  <div class="card"><div class="mut" style="text-align:center">Handicap-Index</div>
+  ${A.idx==null?`<div class="idx">–</div><p class="mut" style="text-align:center">Noch kein Index: Es braucht mindestens 3 beendete, handicap-relevante Runden (54 Löcher). Bisher gezählt: ${A.diffs.length} von 3${A.pend?' · eine einzelne 9-Loch-Runde wartet auf ihre Partnerrunde':''}.</p>`:`<div class="idx">${A.idx.toFixed(1)}</div><div class="mut" style="text-align:center">aus ${last.length} Score Differentials · ${A.rounds} Runden gewertet</div>${chart(A.hist)}`}</div>
+  ${last.length?`<h2>Score Differentials (letzte ${last.length})</h2><div class="card"><div style="display:flex;flex-wrap:wrap;gap:8px">${last.map((x,i)=>`<span class="tag ${usedIdx.has(i)&&A.idx!=null?'used':''}" title="${fmtD(x.date)}">${usedIdx.has(i)&&A.idx!=null?'✓ ':''}${x.d.toFixed(1)}</span>`).join('')}</div><p class="mut">✓ = fließt in den Index ein (die besten ${t[0]}).</p></div>`:''}
+  <h2>Alle Runden</h2><div class="card">
+  ${fin.length?`<div class="sp"><span>Beendete Runden</span><b>${fin.length}</b></div>
+  <div class="sp"><span>Ø Schläge (18 Loch)</span><b>${n18.length?(n18.reduce((a,b)=>a+b,0)/n18.length).toFixed(1):'–'}</b></div>
+  <div class="sp"><span>Bester Score (18 Loch)</span><b>${n18.length?Math.min(...n18):'–'}</b></div>
+  <div class="sp"><span>Eagle oder besser / Birdie</span><b>${pc(cnt.e)} / ${pc(cnt.b)}</b></div>
+  <div class="sp"><span>Par</span><b>${pc(cnt.p)}</b></div>
+  <div class="sp"><span>Bogey / Doppelbogey+</span><b>${pc(cnt.bo)} / ${pc(cnt.d)}</b></div>
+  <div class="sp"><span>Ø Putts pro 18 Loch</span><b>${pu.length?(pu.reduce((a,b)=>a+b,0)/pu.length).toFixed(1):'–'}</b></div>
+  <div class="sp"><span>Grün in Regulation</span><b>${gn?Math.round(100*gi/gn)+' %':'–'}</b></div>
+  <div class="sp"><span>Fairways getroffen</span><b>${fn?Math.round(100*fh/fn)+' %':'–'}</b></div>`:'<p class="mut">Noch keine beendete Runde.</p>'}</div>
+  ${Object.keys(per).length?`<h2>Pro Platz</h2><div class="card"><table><tr><th style="text-align:left">Platz</th><th>Runden</th><th>Ø (18)</th><th>Best</th></tr>${Object.entries(per).map(([id,p])=>`<tr><td style="text-align:left">${esc(course(id).name)}</td><td>${p.n}</td><td>${p.m?(p.tot/p.m).toFixed(1):'–'}</td><td>${p.best??'–'}</td></tr>`).join('')}</table></div>`:''}
+  ${(S.shots&&S.shots.length)?`<h2>Schlagweiten</h2><div class="card"><table><tr><th style="text-align:left">Schläger</th><th>Anz.</th><th>Ø m</th><th>Max</th></tr>${CLUBS.filter(k=>S.shots.some(s=>s.club===k)).map(k=>{const a=S.shots.filter(s=>s.club===k).map(s=>s.m);return`<tr><td style="text-align:left">${k}</td><td>${a.length}</td><td>${Math.round(a.reduce((x,y)=>x+y,0)/a.length)}</td><td>${Math.max(...a)}</td></tr>`}).join('')}</table><button class="full del" style="margin-top:10px;min-height:48px" data-a="undoShot">Letzte Messung löschen</button></div>`:''}
+  <p class="mut">Berechnung nach WHS, vereinfacht: Course Handicap mit Index und Slope, Netto-Doppelbogey je Loch (ohne Index: Par + 5), Differential = 113/Slope × (AGS − Course Rating). Ohne Playing Conditions Calculation, ohne Soft- und Hard-Cap. 9-Loch-Runden: Rating halbiert; zwei 9-Loch-Runden ergeben zusammen ein 18-Loch-Differential, mit vorhandenem Index wird der Erwartungswert (0,52 × Index + 1,2) addiert. Das ist keine offizielle Handicap-Führung.</p>`;
+}
+
+function dataView(){
+  $.innerHTML=`<button class="back" data-a="home">‹ Zurück</button><h1>Daten sichern</h1>
+  <p class="mut">Alle Plätze, Grüns und Runden liegen nur in diesem Browser. Sichere sie ab und zu: Kopiere den Text und speichere ihn in Notizen.</p>
+  <label>Sicherung (Export)</label><textarea id="exp" readonly>${esc(JSON.stringify(S))}</textarea>
+  <button class="full" style="margin-top:10px" data-a="copyData">Text kopieren</button>
+  <h2>Wiederherstellen</h2><textarea id="imp" placeholder="Gesicherten Text hier einfügen"></textarea>
+  <button class="full del" style="margin-top:10px" data-a="importData">Importieren (ersetzt alles)</button>`;
+}
+// ---------- GPS & Satellitenkarte ----------
+let MAP=null,WID=null,MT=null,POS=null;
+const CLUBS=['Driver','Holz 3','Holz 5','Hybrid','Eisen 4','Eisen 5','Eisen 6','Eisen 7','Eisen 8','Eisen 9','Pitching Wedge','Sand Wedge','Lob Wedge'];
+function hav(a,b,c,d){const R=6371000,t=x=>x*Math.PI/180,q=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(q))}
+function showGd(){const e=document.getElementById('gd');if(!e||!POS)return;e.textContent=Math.round(hav(POS.latitude,POS.longitude,+e.dataset.lat,+e.dataset.lng))+' m'}
+function greenWatch(){if(WID!=null||!navigator.geolocation)return;
+  try{WID=navigator.geolocation.watchPosition(p=>{POS=p.coords;showGd()},err=>{const e=document.getElementById('gd');if(e)e.textContent='Standort nicht verfügbar'},{enableHighAccuracy:true,maximumAge:2000,timeout:20000})}catch(e){}}
+function stopMap(){try{if(WID!=null&&navigator.geolocation)navigator.geolocation.clearWatch(WID)}catch(e){}WID=null;if(MAP){MAP.remove();MAP=null}MT=null}
+function mapView(){
+  const r=S.rounds.find(x=>x.id===V.id),c=course(r.courseId),h=idxs(r)[r.cur];
+  $.innerHTML=`<div class="sp"><button class="back" data-a="resume" data-id="${r.id}">‹ Zurück zum Loch</button><b>Loch ${h+1} · Par ${c.pars[h]}</b></div>
+  <div id="map"></div><div class="card"><div id="md" class="dist">–</div><div id="mi" class="mut">Standort wird gesucht …</div></div>
+  <div class="row"><button data-a="saveGreen">Ziel als Grün speichern</button>${getGreen(c,h)?'<button class="del" data-a="delGreen">Grün löschen</button>':''}</div>
+  <p class="mut" id="mm">Tippe auf die Karte, um ein Ziel zu setzen. Gespeicherte Grüns bleiben für diesen Platz bei allen Runden erhalten.</p>`;
+  const mm=document.getElementById('mm');
+  if(typeof L==='undefined'){mm.textContent='Die Karte konnte nicht geladen werden (offline oder blockiert).';return}
+  const g=getGreen(c,h);
+  MAP=L.map('map',{maxZoom:19}).setView(g?[g.lat,g.lng]:[51.16,10.45],g?17:6);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'}).addTo(MAP);
+  let me=null,meM=null,tM=null,first=true;
+  const setT=ll=>{MT={lat:ll.lat,lng:ll.lng};if(tM)tM.setLatLng(ll);else tM=L.circleMarker(ll,{radius:8,color:'#fff',weight:2,fillColor:'#d93025',fillOpacity:1}).addTo(MAP);upd()};
+  const upd=()=>{const md=document.getElementById('md');if(!md)return;
+    md.textContent=me&&MT?Math.round(MAP.distance(me,[MT.lat,MT.lng]))+' m':(MT?'Warte auf Standort …':'Ziel antippen')};
+  if(g)setT(L.latLng(g.lat,g.lng));
+  MAP.on('click',e=>setT(e.latlng));
+  const mi=document.getElementById('mi');
+  if(!navigator.geolocation){mi.textContent='Dieser Browser bietet keine Standortabfrage.';return}
+  WID=navigator.geolocation.watchPosition(p=>{me=L.latLng(p.coords.latitude,p.coords.longitude);
+    if(meM)meM.setLatLng(me);else meM=L.circleMarker(me,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(MAP);
+    if(first&&!g){MAP.setView(me,18);first=false}
+    const el=document.getElementById('mi');if(el)el.textContent='Standort aktiv · Genauigkeit ±'+Math.round(p.coords.accuracy)+' m';upd()},
+    err=>{const el=document.getElementById('mi');if(el)el.textContent='Standort nicht verfügbar ('+err.message+'). Erlaube in Safari den Standortzugriff für diese Seite.'},
+    {enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+}
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+render();
+</script></body></html>

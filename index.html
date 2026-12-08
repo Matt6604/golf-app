@@ -271,7 +271,8 @@ document.addEventListener('click',e=>{
     case'map':go('map',{id:V.id});break;
     case'saveGreen':{const x=r(),c=course(x.courseId),h=idxs(x)[x.cur];if(!MT){alert_('Tippe zuerst auf die Karte, um das Grün zu markieren.');break}setGreen(c,h,{lat:MT.lat,lng:MT.lng});save();alert_('Grün für Loch '+(h+1)+' gespeichert (für alle Runden auf diesem Platz).');go('map',{id:V.id});break}
     case'loadOsm':{const x=r(),c=course(x.courseId);if(t.dataset.busy)break;t.dataset.busy=1;t.textContent='Lade Lochdaten … (bis zu 30 s)';
-      loadOsm(c).then(n=>{alert_(n+' Löcher aus OpenStreetMap geladen.');if(V.name==='map')go('map',{id:V.id})}).catch(e=>{delete t.dataset.busy;t.textContent='Lochdaten aus OpenStreetMap laden';alert_('Laden fehlgeschlagen: '+e.message+(navigator.onLine===false?' (offline)':''))});break}
+      const ctr=(MAP&&MAP.getZoom()>=14)?MAP.getCenter():(POS?{lat:POS.latitude,lng:POS.longitude}:null);
+      loadOsm(c,ctr).then(n=>{alert_(n+' Löcher aus OpenStreetMap geladen.');if(V.name==='map')go('map',{id:V.id})}).catch(e=>{delete t.dataset.busy;t.textContent='Lochdaten aus OpenStreetMap laden';alert_('Laden fehlgeschlagen: '+e.message+(navigator.onLine===false?' (offline)':'')+(/blockiert/.test(e.message)?' · In der Vorschau gesperrt: öffne die GitHub-Seite.':''),12000)});break}
     case'clearPt':go('map',{id:V.id});break;
     case'delGreen':{const x=r(),c=course(x.courseId),h=idxs(x)[x.cur];setGreen(c,h,null);save();go('map',{id:V.id});break}
     case'reopen':{const x=S.rounds.find(q=>q.id===id);x.finished=false;x.cur=0;save();go('play',{id});break}
@@ -279,8 +280,8 @@ document.addEventListener('click',e=>{
   }
 });
 function syncNew(){const o=V.o;if(!o)return;const g=i=>document.getElementById(i);if(g('rc')){o.courseId=g('rc').value;o.date=g('rd').value;o.hcp=g('rh').checked;o.pl=g('rp').value}}
-let toastT;function alert_(m){let d=document.getElementById('toast');if(!d){d=document.createElement('div');d.id='toast';d.style.cssText='position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:#17231b;color:#fff;padding:12px 14px;border-radius:12px;text-align:center';document.body.appendChild(d)}
-  d.textContent=m;d.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>d.style.display='none',3500)}
+let toastT;function alert_(m,ms){let d=document.getElementById('toast');if(!d){d=document.createElement('div');d.id='toast';d.style.cssText='position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:#17231b;color:#fff;padding:12px 14px;border-radius:12px;text-align:center';document.body.appendChild(d)}
+  d.textContent=m;d.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>d.style.display='none',ms||3500)}
 
 // ---------- Handicap (WHS, vereinfacht) ----------
 function getIdx(all){const L=all.slice(-20).map(x=>x.d),n=L.length;if(n<3)return null;
@@ -380,12 +381,23 @@ function greenWatch(){if(WID!=null||!navigator.geolocation)return;
     err=>{const e=document.getElementById('gd');if(e)e.textContent='Standort nicht verfügbar'},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}catch(e){}}
 function stopMap(){try{if(WID!=null&&navigator.geolocation)navigator.geolocation.clearWatch(WID)}catch(e){}WID=null;if(MAP){MAP.remove();MAP=null}MT=null}
 const osmName=c=>(c.osmName||c.name.split(/[,(]/)[0]).replace(/golf(park|club|platz|anlage)?/ig,'').trim();
-async function loadOsm(c){
-  const n=osmName(c).replace(/["\\]/g,'');
-  const q='[out:json][timeout:50];(way["leisure"="golf_course"]["name"~"'+n+'",i];relation["leisure"="golf_course"]["name"~"'+n+'",i];)->.c;.c map_to_area->.a;(way(area.a)["golf"];node(area.a)["golf"];);out geom tags;';
-  const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});
-  if(!r.ok)throw new Error('Server antwortet mit '+r.status);
-  const els=(await r.json()).elements||[];
+const OVP=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+async function runQ(q,errs){
+  for(const u of OVP){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),35000);
+    try{const r=await fetch(u,{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});
+      if(!r.ok){errs.push(new URL(u).host+': HTTP '+r.status);continue}
+      const j=await r.json();if(j.remark&&!(j.elements||[]).length){errs.push(new URL(u).host+': '+j.remark);continue}
+      return j.elements||[]}
+    catch(e){errs.push(new URL(u).host+': '+(e.name==='AbortError'?'Zeitüberschreitung':(e.message==='Failed to fetch'||e.message==='Load failed'?'keine Verbindung / blockiert':e.message)))}
+    finally{clearTimeout(to)}}
+  return null}
+async function loadOsm(c,ctr){
+  const n=osmName(c).replace(/["\\]/g,''),errs=[];
+  let els=await runQ('[out:json][timeout:30];(way["leisure"="golf_course"]["name"~"'+n+'",i];relation["leisure"="golf_course"]["name"~"'+n+'",i];)->.c;.c map_to_area->.a;(way(area.a)["golf"];node(area.a)["golf"];);out geom tags;',errs);
+  if((!els||!els.some(e=>e.tags&&e.tags.golf==='hole'))&&ctr){
+    const e2=await runQ('[out:json][timeout:30];(way(around:1200,'+ctr.lat.toFixed(5)+','+ctr.lng.toFixed(5)+')["golf"];node(around:1200,'+ctr.lat.toFixed(5)+','+ctr.lng.toFixed(5)+')["golf"];);out geom tags;',errs);
+    if(e2)els=e2}
+  if(!els)throw new Error(errs.join(' | ')||'unbekannt');
   const pts=e=>(e.geometry||[]).map(g=>[+g.lat.toFixed(6),+g.lon.toFixed(6)]);
   const cen=a=>[a.reduce((s,x)=>s+x[0],0)/a.length,a.reduce((s,x)=>s+x[1],0)/a.length];
   const lines={},polys=[],greens=[],pins={};

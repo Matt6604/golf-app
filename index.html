@@ -111,7 +111,9 @@ const $=document.getElementById('app');
 let V={name:'home'};   // aktuelle Ansicht
 const go=(name,o={})=>{stopMap();V={name,...o};render();scrollTo(0,0)};
 const gk=c=>c.group||c.id;
-const getGreen=(c,h)=>((S.greens||{})[gk(c)]||{})[h];
+const savedGreen=(c,h)=>((S.greens||{})[gk(c)]||{})[h];
+const osmOf=c=>(S.osm||{})[gk(c)];
+const getGreen=(c,h)=>{const s=savedGreen(c,h);if(s)return s;const o=osmOf(c);return o&&o.holes&&o.holes[h+1]?o.holes[h+1].green:undefined};
 const setGreen=(c,h,v)=>{S.greens=S.greens||{};const k=gk(c);S.greens[k]=S.greens[k]||{};if(v)S.greens[k][h]=v;else delete S.greens[k][h]};
 const course=id=>S.courses.find(c=>c.id===id);
 const idxs=r=>r.holes===18?[...Array(18).keys()]:(r.nine==='back'?[9,10,11,12,13,14,15,16,17]:[0,1,2,3,4,5,6,7,8]);
@@ -268,6 +270,8 @@ document.addEventListener('click',e=>{
       S=d;S.seeded=S.seeded||[];save();alert_('Daten wiederhergestellt.');go('home');break}
     case'map':go('map',{id:V.id});break;
     case'saveGreen':{const x=r(),c=course(x.courseId),h=idxs(x)[x.cur];if(!MT){alert_('Tippe zuerst auf die Karte, um das Grün zu markieren.');break}setGreen(c,h,{lat:MT.lat,lng:MT.lng});save();alert_('Grün für Loch '+(h+1)+' gespeichert (für alle Runden auf diesem Platz).');go('map',{id:V.id});break}
+    case'loadOsm':{const x=r(),c=course(x.courseId);if(t.dataset.busy)break;t.dataset.busy=1;t.textContent='Lade Lochdaten … (bis zu 30 s)';
+      loadOsm(c).then(n=>{alert_(n+' Löcher aus OpenStreetMap geladen.');if(V.name==='map')go('map',{id:V.id})}).catch(e=>{delete t.dataset.busy;t.textContent='Lochdaten aus OpenStreetMap laden';alert_('Laden fehlgeschlagen: '+e.message+(navigator.onLine===false?' (offline)':''))});break}
     case'clearPt':go('map',{id:V.id});break;
     case'delGreen':{const x=r(),c=course(x.courseId),h=idxs(x)[x.cur];setGreen(c,h,null);save();go('map',{id:V.id});break}
     case'reopen':{const x=S.rounds.find(q=>q.id===id);x.finished=false;x.cur=0;save();go('play',{id});break}
@@ -343,7 +347,7 @@ function statsView(){
 
 function dataView(){
   $.innerHTML=`<button class="back" data-a="home">‹ Zurück</button><h1>Daten sichern</h1>
-  <p class="mut">Alle Plätze, Grüns und Runden liegen nur in diesem Browser. Sichere sie ab und zu: Kopiere den Text und speichere ihn in Notizen.</p>
+  <p class="mut">Alle Plätze, Grüns, Lochdaten und Runden liegen nur in diesem Browser. Lochdaten © OpenStreetMap-Mitwirkende (ODbL). Sichere sie ab und zu: Kopiere den Text und speichere ihn in Notizen.</p>
   <label>Sicherung (Export)</label><textarea id="exp" readonly>${esc(JSON.stringify(S))}</textarea>
   <button class="full" style="margin-top:10px" data-a="copyData">Text kopieren</button>
   <h2>Wiederherstellen</h2><textarea id="imp" placeholder="Gesicherten Text hier einfügen"></textarea>
@@ -375,18 +379,43 @@ function greenWatch(){if(WID!=null||!navigator.geolocation)return;
       else POS={latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy};showGd()},
     err=>{const e=document.getElementById('gd');if(e)e.textContent='Standort nicht verfügbar'},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}catch(e){}}
 function stopMap(){try{if(WID!=null&&navigator.geolocation)navigator.geolocation.clearWatch(WID)}catch(e){}WID=null;if(MAP){MAP.remove();MAP=null}MT=null}
+const osmName=c=>(c.osmName||c.name.split(/[,(]/)[0]).replace(/golf(park|club|platz|anlage)?/ig,'').trim();
+async function loadOsm(c){
+  const n=osmName(c).replace(/["\\]/g,'');
+  const q='[out:json][timeout:50];(way["leisure"="golf_course"]["name"~"'+n+'",i];relation["leisure"="golf_course"]["name"~"'+n+'",i];)->.c;.c map_to_area->.a;(way(area.a)["golf"];node(area.a)["golf"];);out geom tags;';
+  const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});
+  if(!r.ok)throw new Error('Server antwortet mit '+r.status);
+  const els=(await r.json()).elements||[];
+  const pts=e=>(e.geometry||[]).map(g=>[+g.lat.toFixed(6),+g.lon.toFixed(6)]);
+  const cen=a=>[a.reduce((s,x)=>s+x[0],0)/a.length,a.reduce((s,x)=>s+x[1],0)/a.length];
+  const lines={},polys=[],greens=[],pins={};
+  els.forEach(e=>{const t=e.tags||{},k=t.golf;
+    if(e.type==='node'&&k==='pin'&&t.ref)pins[t.ref]=[e.lat,e.lon];
+    else if(e.type==='way'&&k==='hole'&&t.ref&&!lines[t.ref])lines[t.ref]={line:pts(e),par:+t.par||null,hcp:+t.handicap||null};
+    else if(e.type==='way'&&['green','tee','fairway','bunker','water_hazard','lateral_water_hazard'].includes(k)&&e.geometry&&e.geometry.length>2){const a=pts(e);polys.push({k:k.replace('lateral_',''),pts:a});if(k==='green')greens.push(cen(a))}});
+  const hv=(a,b)=>hav(a[0],a[1],b[0],b[1]),holes={};
+  Object.keys(lines).forEach(ref=>{const L0=lines[ref],end=L0.line[L0.line.length-1];if(!end)return;let g,src;
+    if(pins[ref]){g=pins[ref];src='pin'}else{let b=null,bd=80;greens.forEach(x=>{const d=hv(x,end);if(d<bd){bd=d;b=x}});if(b){g=b;src='poly'}else{g=end;src='line'}}
+    holes[ref]={line:L0.line,par:L0.par,hcp:L0.hcp,green:{lat:g[0],lng:g[1],src}}});
+  if(!Object.keys(holes).length)throw new Error(els.length?'Der Platz ist in OpenStreetMap ohne Lochlinien erfasst.':'Platz nicht in OpenStreetMap gefunden.');
+  S.osm=S.osm||{};S.osm[gk(c)]={at:today(),holes,polys};save();return Object.keys(holes).length}
 function mapView(){
-  const r=S.rounds.find(x=>x.id===V.id),c=course(r.courseId),h=idxs(r)[r.cur],g=getGreen(c,h);
+  const r=S.rounds.find(x=>x.id===V.id),c=course(r.courseId),h=idxs(r)[r.cur],g=getGreen(c,h),sg=savedGreen(c,h),om=osmOf(c);
   $.innerHTML=`<div class="sp"><button class="back" data-a="resume" data-id="${r.id}">‹ Zurück zum Loch</button><b>Loch ${h+1} · Par ${c.pars[h]}</b></div>
   <div id="map"></div><div class="card"><div id="md"></div><div id="mi" class="mut">Standort wird gesucht …</div></div>
   <div class="row"><button data-a="saveGreen">Punkt als Grün speichern</button><button class="sec" data-a="clearPt">Punkt entfernen</button></div>
-  ${g?'<button class="full del" style="margin-top:8px" data-a="delGreen">Gespeichertes Grün löschen</button>':''}
+  ${sg?'<button class="full del" style="margin-top:8px" data-a="delGreen">Gespeichertes Grün löschen</button>':''}
+  <button class="full sec" style="margin-top:8px" data-a="loadOsm">${om?'Lochdaten aus OpenStreetMap aktualisieren':'Lochdaten aus OpenStreetMap laden'}</button>
+  ${om&&om.holes[h+1]&&!sg?'<p class="mut">Das Grün stammt aus OpenStreetMap'+({pin:' (Fahnenposition)',poly:' (Mitte der Grünfläche)',line:' (Endpunkt der Lochlinie, grob)'}[om.holes[h+1].green.src]||'')+'. Du kannst es mit „Punkt als Grün speichern“ überschreiben.</p>':''}
   <p class="mut" id="mm">${g?'Tippe auf die Karte, um einen Zwischenpunkt zu setzen. Du siehst dann die Entfernung bis dorthin und von dort zum Grün.':'Für dieses Loch ist noch kein Grün gespeichert: Tippe auf das Grün und wähle „Punkt als Grün speichern". Es bleibt für diesen Platz bei allen Runden erhalten.'}</p>`;
   const mm=document.getElementById('mm');
   if(typeof L==='undefined'){mm.textContent='Die Karte konnte nicht geladen werden (offline oder blockiert).';return}
   const G=g?L.latLng(g.lat,g.lng):null;
   MAP=L.map('map',{maxZoom:19}).setView(G||[51.16,10.45],G?17:6);
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'}).addTo(MAP);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'+(om?' · Platzdaten © OpenStreetMap-Mitwirkende (ODbL)':'')}).addTo(MAP);
+  if(om){const col={green:'#ffffff',tee:'#cbd5e1',fairway:'#86efac',bunker:'#fde68a',water_hazard:'#60a5fa'};
+    om.polys.forEach(q=>L.polygon(q.pts,{color:col[q.k]||'#fff',weight:q.k==='green'?3:1.5,fillOpacity:q.k==='green'?.12:0,interactive:false}).addTo(MAP));
+    const hl=om.holes[h+1];if(hl){L.polyline(hl.line,{color:'#22d3ee',weight:3,dashArray:'2 8',interactive:false}).addTo(MAP);if(!G)MAP.fitBounds(hl.line,{padding:[30,30]})}}
   let me=null,meM=null,tM=null,first=true,lines=[];
   if(G)L.circleMarker(G,{radius:11,color:'#fff',weight:3,fillColor:'#16a34a',fillOpacity:1}).addTo(MAP);
   const line=(a,b,col,dash,m)=>{const l=L.polyline([a,b],{color:col,weight:4,dashArray:dash}).addTo(MAP);

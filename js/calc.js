@@ -20,19 +20,20 @@ function roundDiff(r,idx){const c=course(r.courseId),ix=idxs(r),n=ix.length;
   const order=[...ix].sort((a,b)=>si[a]-si[b]);let ags=0;
   ix.forEach((h,i)=>{const rank=order.indexOf(h)+1;const st=ch==null?null:Math.floor(ch/n)+(rank<=ch%n?1:0);
     const cap=st==null?c.pars[h]+5:c.pars[h]+2+st;ags+=Math.min(r.scores[i],cap)});
-  return{ags,d:113/slope*(ags-cr),ch}}
+  return{ags,d:113/slope*(ags-cr),ch,cr,slope}}
 function calcAll(){
   const rs=S.rounds.filter(r=>r.finished&&r.hcp&&course(r.courseId)).sort((a,b)=>a.date.localeCompare(b.date));
   let diffs=[],idx=null,pend=null,hist=[];const ex=i=>0.52*i+1.2;
-  const push=(d,date)=>{diffs.push({d:Math.round(d*10)/10,date});const n=getIdx(diffs);if(n!=null){idx=n;hist.push({date,idx})}};
+  const push=(d,date,info)=>{diffs.push({d:Math.round(d*10)/10,date,info:info||''});const n=getIdx(diffs);if(n!=null){idx=n;hist.push({date,idx})}};
   for(const r of rs){
-    if(idx!=null&&pend){push(pend.d+ex(idx),pend.date);pend=null}
+    if(idx!=null&&pend){push(pend.d+ex(idx),pend.date,'9 Loch + Erwartung');pend=null}
     const e=roundDiff(r,idx);
-    if(r.holes===18)push(e.d,r.date);
-    else if(idx!=null)push(e.d+ex(idx),r.date);
-    else if(pend){push(pend.d+e.d,r.date);pend=null}else pend={d:e.d,date:r.date};
+    const inf=r.holes+' L · AGS '+e.ags+' · CR '+e.cr+' / Slope '+e.slope;
+    if(r.holes===18)push(e.d,r.date,inf);
+    else if(idx!=null)push(e.d+ex(idx),r.date,inf+' + Erwartung');
+    else if(pend){push(pend.d+e.d,r.date,'9 + 9 Loch');pend=null}else pend={d:e.d,date:r.date};
   }
-  if(idx!=null&&pend){push(pend.d+ex(idx),pend.date);pend=null}
+  if(idx!=null&&pend){push(pend.d+ex(idx),pend.date,'9 Loch + Erwartung');pend=null}
   return{idx,diffs,hist,pend:!!pend,rounds:rs.length}}
 const CLUBS=['Driver','Holz 3','Holz 5','Hybrid','Eisen 4','Eisen 5','Eisen 6','Eisen 7','Eisen 8','Eisen 9','Pitching Wedge','Sand Wedge','Lob Wedge'];
 function hav(a,b,c,d){const R=6371000,t=x=>x*Math.PI/180,q=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(q))}

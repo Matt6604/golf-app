@@ -43,6 +43,7 @@ function migrate(){S.seeded=S.seeded||[];
 migrate();
 const $=document.getElementById('app');
 let V={name:'home'};   // aktuelle Ansicht
+const VIEWS_X={},XACT={};
 let WL=null;
 async function wake(){try{if('wakeLock' in navigator&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}catch(e){}}
 function unwake(){try{if(WL)WL.release()}catch(e){}WL=null}

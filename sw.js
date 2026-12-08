@@ -1,5 +1,5 @@
-const C='golf-v3',T='tiles-v1';
-const F=['./','index.html','css/style.css','js/core.js','js/calc.js','js/views.js','js/gps.js','js/app.js','manifest.webmanifest','icon-192.png'];
+const C='golf-v4',T='tiles-v1';
+const F=['./','index.html','css/style.css','js/core.js','js/calc.js','js/views.js','js/gps.js','js/extra.js','js/app.js','manifest.webmanifest','icon-192.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.all(F.map(u=>c.add(u).catch(()=>{})))))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!==T).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

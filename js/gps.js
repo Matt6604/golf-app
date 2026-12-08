@@ -19,7 +19,7 @@ function showGd(){const e=document.getElementById('gd');if(!e||!GREEN)return;con
   if(GREEN.poly&&GREEN.poly.length){const ds=GREEN.poly.map(q=>d(q[0],q[1]));set('gf',Math.min(...ds)+' m');set('gb',Math.max(...ds)+' m')}else{set('gf','–');set('gb','–')}
   if(a)a.textContent='GPS ±'+Math.round(POS.accuracy)+' m'+(POS.accuracy>25?' · ungenau':'');
   const gc=document.getElementById('gc');
-  if(gc){const rc=clubFor(mid);gc.innerHTML=rc?`<div class="rec">Empfehlung: ${rc.k} (typisch ${rc.avg} m)${rc.short?' – reicht nicht ganz':''}</div>`:'<div class="mut" style="margin-top:8px">Miss Schlagweiten („Schlagweite messen“), dann bekommst du hier eine Schlägerempfehlung.</div>'}}
+  if(gc){const eff=typeof wxAdj==='function'?wxAdj(mid):mid,rc=clubFor(eff);gc.innerHTML=rc?`<div class="rec">${eff!==mid?'Gefühlt '+eff+' m (Wind) · ':''}Empfehlung: ${rc.k} (typisch ${rc.avg} m)${rc.short?' – reicht nicht ganz':''}</div>`:'<div class="mut" style="margin-top:8px">Miss Schlagweiten („Schlagweite messen“), dann bekommst du hier eine Schlägerempfehlung.</div>'}}
 function autoHole(){if(V.name!=='play'||!POS)return;const el=document.getElementById('auto');if(!el)return;const r=S.rounds.find(x=>x.id===V.id);if(!r)return;
   const c=course(r.courseId),om=osmOf(c);if(!om){el.innerHTML='';return}
   const ix=idxs(r);let best=null,bd=40;

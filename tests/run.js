@@ -1,7 +1,7 @@
 // Ausführen: node tests/run.js  (ohne Abhängigkeiten, lädt die App-Dateien in einen simulierten Browser)
 const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('assert');
 const root=path.join(__dirname,'..');
-const FILES=['core','calc','views','gps','app'].concat(fs.existsSync(path.join(root,'js/extra.js'))?['extra']:[]);
+const FILES=['core','calc','views','gps','extra','app'];
 function boot(store){
   const els={},handlers={};
   const el=id=>els[id]||(els[id]={style:{},classList:{toggle(){}},dataset:{},innerHTML:'',textContent:'',value:''});
@@ -31,7 +31,7 @@ S.shots=[{club:'Driver',m:210,d:'2026-05-01',r:'r1',h:0,a:[51,6],b:[51.002,6],ac
 S.range=[{club:'Eisen 7',out:'gerade',m:140,d:'2026-05-02'}];
 S.lastClub='Eisen 7';S.pend={lat:51,lng:6,acc:5,club:'Driver',r:'r1',h:2};
 save();`;
-const VIEWS=[['home',{}],['courses',{}],['courseEdit',{id:'c1'}],['courseEdit',{}],['newRound',{}],['play',{id:'r1'}],['play',{id:'r4'}],['card',{id:'r1'}],['card',{id:'r4'}],['stats',{}],['data',{}],['map',{id:'r1'}]];
+const VIEWS=[['home',{}],['courses',{}],['courseEdit',{id:'c1'}],['courseEdit',{}],['newRound',{}],['play',{id:'r1'}],['play',{id:'r4'}],['card',{id:'r1'}],['card',{id:'r4'}],['stats',{}],['data',{}],['map',{id:'r1'}],['range',{}],['hcp',{}]];
 function renderAll(ctx,extra=[]){for(const [v,o] of VIEWS.concat(extra)){run(ctx,`V=Object.assign({name:${JSON.stringify(v)}},${JSON.stringify(o)});render()`);}}
 
 ok('alle Ansichten rendern mit vollem Datenbestand',()=>{const c=boot({});run(c,fullState);renderAll(c)});
@@ -66,4 +66,19 @@ ok('WHS-Tabelle: 3 Runden → bestes Differential minus 2,0; 20 → beste 8',()=
 ok('Score Differential: 113/Slope × (AGS − CR)',()=>{const c=boot({});run(c,fullState);
   const d=run(c,'roundDiff(S.rounds[1],null).d');assert.ok(Math.abs(d-(113/125)*(90-71.2))<0.01)});
 ok('Handicap-Index wird nie über 54 und rundet auf 0,1',()=>{const c=boot({});assert.strictEqual(run(c,'getIdx([{d:70},{d:71},{d:72}])'),54)});
+
+ok('Range-Training: Schlag speichern, Statistik, Undo',()=>{const c=boot({});run(c,fullState);
+  run(c,"V={name:'range'};XACT.rcClub({dataset:{v:'Driver'}});XACT.rcShot({dataset:{v:'links'}});XACT.rcShot({dataset:{v:'gerade'}})");
+  assert.strictEqual(run(c,'S.range.length'),3);assert.ok(run(c,'$.innerHTML').includes('Treffbild'));
+  run(c,'XACT.rcUndo()');assert.strictEqual(run(c,'S.range.length'),2)});
+ok('Wind: Gegenwind verlängert, Rückenwind verkürzt die gefühlte Entfernung',()=>{const c=boot({});run(c,fullState);
+  run(c,"S.rounds[0].cur=0;V={name:'play',id:'r1'};render();WX={t:Date.now(),lat:51.1,lng:6.5,temp:12,code:1,speed:20,dir:0,gust:25}"); // Wind aus Norden, Loch 1 zeigt nach Norden
+  const adj=run(c,'wxAdj(150)');assert.ok(adj>150,'Gegenwind: '+adj);
+  run(c,"WX.dir=180");assert.ok(run(c,'wxAdj(150)')<150);
+  run(c,"WX.dir=90");assert.strictEqual(run(c,'wxAdj(150)'),150)});
+ok('Handicap-Rechner: manuelle Runden und Spielvorgabe',()=>{const c=boot({});run(c,fullState);
+  run(c,"S.hcm=[{ags:90,cr:72,slope:130},{ags:95,cr:72,slope:130},{ags:100,cr:72,slope:130}]");
+  const idx=run(c,'manualIdx().idx');assert.ok(Math.abs(idx-(113/130*18-2))<0.06,String(idx));
+  assert.strictEqual(run(c,'courseHcp(18.4,125,71.2,72)'),Math.round(18.4*125/113+(71.2-72)));
+  run(c,"V={name:'hcp'};render()");assert.ok(run(c,'$.innerHTML').includes('Spielvorgabe'))});
 console.log(n+' Tests bestanden');

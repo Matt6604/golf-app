@@ -81,6 +81,7 @@ document.addEventListener('click',e=>{
     case'delGreen':{const x=r(),c=course(x.courseId),h=idxs(x)[x.cur];setGreen(c,h,null);save();go('map',{id:V.id});break}
     case'reopen':{const x=S.rounds.find(q=>q.id===id);x.finished=false;x.cur=0;save();go('play',{id});break}
     case'delRound':if(t.dataset.sure){S.rounds=S.rounds.filter(x=>x.id!==id);save();go('home')}else{t.dataset.sure=1;t.textContent='Wirklich löschen? Nochmal tippen'}break;
+    default:if(XACT[a])XACT[a](t,id,a);
   }
 });
 function syncNew(){const o=V.o;if(!o)return;const g=i=>document.getElementById(i);if(g('rc')){o.courseId=g('rc').value;o.date=g('rd').value;o.hcp=g('rh').checked;o.pl=g('rp').value}}

@@ -3,13 +3,14 @@ const TABS=[['home','Start'],['stats','Statistik'],['courses','Plätze'],['data'
 function tabs(){const el=document.getElementById('tabs');if(!el)return;const show=['home','stats','courses','data'].includes(V.name);
   el.style.display=show?'flex':'none';document.body.classList.toggle('hastabs',show);
   el.innerHTML=TABS.map(([k,l])=>`<button class="tab ${V.name===k?'on':''}" data-a="${k}"><svg viewBox="0 0 24 24">${ICON[k]}</svg><span>${l}</span></button>`).join('')}
-function render(){({home,courses,courseEdit,newRound,play,card,stats:statsView,map:mapView,data:dataView}[V.name])();tabs()}
+function render(){(({home,courses,courseEdit,newRound,play,card,stats:statsView,map:mapView,data:dataView})[V.name]||VIEWS_X[V.name])();tabs()}
 
 function home(){
   const A0=calcAll(),open=S.rounds.filter(r=>!r.finished),done=S.rounds.filter(r=>r.finished&&course(r.courseId)).sort((a,b)=>b.date.localeCompare(a.date));
   $.innerHTML=`<div class="top"><div><div class="top-s">Golf-Scorekarte</div><div class="top-t">${A0.idx==null?'Willkommen':'Handicap-Index'}</div></div>${A0.idx==null?'<div class="top-n">⛳</div>':'<div class="top-n">'+A0.idx.toFixed(1)+'</div>'}</div>
   ${open.map(r=>{const s=stats(r);return`<div class="card"><div class="sp"><div><div class="mut">Laufende Runde</div><div style="font-weight:800;font-size:20px">${roundTitle(r)}</div><div class="mut">${fmtD(r.date)} · ${s.n}/${s.total} Löcher</div></div><div class="pbig">${s.n?sgn(s.diff):'–'}</div></div><div class="progress"><i style="width:${100*s.n/s.total}%"></i></div><div class="row" style="margin-top:14px"><button data-a="resume" data-id="${r.id}">Fortführen</button><button class="del" style="flex:none;min-width:110px" data-a="delRound" data-id="${r.id}">Löschen</button></div></div>`}).join('')}
   <button class="full cta" data-a="newRound" ${S.courses.length?'':'disabled'}>⛳ Neue Runde starten</button>
+  <button class="full sec" style="margin-top:10px" data-a="range">🎯 Range-Training</button>
   ${S.courses.length?'':'<p class="empty">Lege zuerst unter „Plätze“ einen Golfplatz an.</p>'}
   ${done.length?'<h2>Letzte Runden</h2>'+done.slice(0,10).map(r=>{const s=stats(r);return`<div class="card sp" data-a="card" data-id="${r.id}"><div><div style="font-weight:700">${roundTitle(r)}</div><div class="mut">${fmtD(r.date)}${r.others&&r.others.length?' · mit '+r.others.map(o=>esc(o.name)).join(', '):''}</div><span class="tag">${r.hcp?'Handicap':'ohne HCP'}</span></div><div><div class="pbig">${sgn(s.diff)}</div><div class="mut" style="text-align:right">${s.sum} Schläge</div></div></div>`}).join(''):(open.length?'':'<p class="empty">Noch keine Runde gespielt.<br>Starte oben deine erste Runde.</p>')}`;
 }
@@ -69,7 +70,7 @@ function play(){
   GREEN=g?{lat:g.lat,lng:g.lng,poly:(!sg&&om&&om.holes[h+1]&&om.holes[h+1].gpoly)||null}:null;
   const all=[0,...r.others.map((_,k)=>k+1)],hs=(S.shots||[]).filter(s=>s.r===r.id&&s.h===h);
   $.innerHTML=`<div class="sp"><button class="back" data-a="home">‹ Start</button><span class="mut">${roundTitle(r)}</span></div>
-  <div id="auto"></div>
+  <div id="auto"></div><div id="wx"></div>
   <div class="chips">${ix.map((hh,k)=>`<button class="chip ${k===i?'on':arr[k]!=null?'done':''}" data-a="jump" data-v="${k}">${hh+1}</button>`).join('')}</div>
   ${r.others.length?`<div class="seg" style="margin-bottom:10px">${all.map(k=>`<button data-a="pl" data-v="${k}" class="${k===p?'on':''}">${esc(plName(r,k))}</button>`).join('')}</div>`:''}
   <div class="hdr"><div class="hdr-top"><div><div class="hdr-s">${esc(plName(r,p))} · Loch</div><div class="hdr-h">${h+1}</div></div><div class="hdr-r">Par ${par}<small>${si?'Stroke Index '+si:''}${sk&&sk[i]?' · '+sk[i]+' Vorgabe'+(sk[i]>1?'schläge':'schlag'):''}</small></div></div>
@@ -93,6 +94,7 @@ function play(){
   <div class="bar"><div class="row"><button class="sec" data-a="prev" ${i===0?'disabled':''}>‹ Zurück</button>${i<ix.length-1?'<button data-a="next">Weiter ›</button>':'<button data-a="finish">Runde beenden</button>'}</div></div>`;
   const dt=document.getElementById('club');
   wake();if(g||om){greenWatch();showGd();autoHole()}
+  if(typeof wxUpdate==='function')wxUpdate();
 }
 function scoreName(s,p){if(s===1)return'Hole-in-one!';const d=s-p;return d<=-3?'Albatros':d===-2?'Eagle':d===-1?'Birdie':d===0?'Par':d===1?'Bogey':d===2?'Doppelbogey':'+'+d}
 
@@ -157,6 +159,7 @@ function statsView(){
       const q=r.putts&&r.putts[i];if(q!=null&&sc-q>par-2){sg++;if(sc<=par)su++}})});
   const tot=cnt.e+cnt.b+cnt.p+cnt.bo+cnt.d,pc=x=>tot?Math.round(100*x/tot)+' %':'–';
   $.innerHTML=`<button class="back" data-a="home">‹ Zurück</button><h1>Handicap &amp; Statistik</h1>
+  <button class="full sec" style="margin-bottom:12px" data-a="hcp">🧮 Handicap-Rechner &amp; Spielvorgabe</button>
   <div class="card"><div class="mut" style="text-align:center">Handicap-Index</div>
   ${A.idx==null?`<div class="idx">–</div><p class="mut" style="text-align:center">Noch kein Index: Es braucht mindestens 3 beendete, handicap-relevante Runden (54 Löcher). Bisher gezählt: ${A.diffs.length} von 3${A.pend?' · eine einzelne 9-Loch-Runde wartet auf ihre Partnerrunde':''}.</p>`:`<div class="idx">${A.idx.toFixed(1)}</div><div class="mut" style="text-align:center">aus ${last.length} Score Differentials · ${A.rounds} Runden gewertet</div>${chart(A.hist)}`}</div>
   ${last.length?`<h2>Score Differentials (letzte ${last.length})</h2><div class="card"><div style="display:flex;flex-wrap:wrap;gap:8px">${last.map((x,i)=>`<span class="tag ${usedIdx.has(i)&&A.idx!=null?'used':''}" title="${fmtD(x.date)}">${usedIdx.has(i)&&A.idx!=null?'✓ ':''}${x.d.toFixed(1)}</span>`).join('')}</div><p class="mut">✓ = fließt in den Index ein (die besten ${t[0]}).</p></div>`:''}

@@ -84,6 +84,7 @@ td.b{background:#4a3d12}td.e{background:#1d4a2c}td.d{background:#4a1f1c}
 textarea{font:14px ui-monospace,Menlo,monospace;width:100%;min-height:150px;border:0;border-radius:16px;padding:12px;box-shadow:inset 0 0 0 1.5px var(--line);background:#fff;color:var(--ink)}
 .sm button{min-height:52px;width:60px;padding:0;font-size:28px;flex:none}.sm{flex:none;gap:8px}
 @media (prefers-color-scheme:dark){textarea{background:#16211a}}
+.lt{font-weight:800;font-size:15px;color:#0b1a10;background:#fff;border:0;border-radius:10px;padding:2px 8px;box-shadow:0 1px 4px rgba(0,0,0,.4)}.lt:before{display:none}
 </style>
 </head>
 <body><main id="app"></main>
@@ -267,6 +268,7 @@ document.addEventListener('click',e=>{
       S=d;S.seeded=S.seeded||[];save();alert_('Daten wiederhergestellt.');go('home');break}
     case'map':go('map',{id:V.id});break;
     case'saveGreen':{const x=r(),c=course(x.courseId),h=idxs(x)[x.cur];if(!MT){alert_('Tippe zuerst auf die Karte, um das Grün zu markieren.');break}setGreen(c,h,{lat:MT.lat,lng:MT.lng});save();alert_('Grün für Loch '+(h+1)+' gespeichert (für alle Runden auf diesem Platz).');go('map',{id:V.id});break}
+    case'clearPt':go('map',{id:V.id});break;
     case'delGreen':{const x=r(),c=course(x.courseId),h=idxs(x)[x.cur];setGreen(c,h,null);save();go('map',{id:V.id});break}
     case'reopen':{const x=S.rounds.find(q=>q.id===id);x.finished=false;x.cur=0;save();go('play',{id});break}
     case'delRound':if(t.dataset.sure){S.rounds=S.rounds.filter(x=>x.id!==id);save();go('home')}else{t.dataset.sure=1;t.textContent='Wirklich löschen? Nochmal tippen'}break;
@@ -374,28 +376,39 @@ function greenWatch(){if(WID!=null||!navigator.geolocation)return;
     err=>{const e=document.getElementById('gd');if(e)e.textContent='Standort nicht verfügbar'},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}catch(e){}}
 function stopMap(){try{if(WID!=null&&navigator.geolocation)navigator.geolocation.clearWatch(WID)}catch(e){}WID=null;if(MAP){MAP.remove();MAP=null}MT=null}
 function mapView(){
-  const r=S.rounds.find(x=>x.id===V.id),c=course(r.courseId),h=idxs(r)[r.cur];
+  const r=S.rounds.find(x=>x.id===V.id),c=course(r.courseId),h=idxs(r)[r.cur],g=getGreen(c,h);
   $.innerHTML=`<div class="sp"><button class="back" data-a="resume" data-id="${r.id}">‹ Zurück zum Loch</button><b>Loch ${h+1} · Par ${c.pars[h]}</b></div>
-  <div id="map"></div><div class="card"><div id="md" class="dist">–</div><div id="mi" class="mut">Standort wird gesucht …</div></div>
-  <div class="row"><button data-a="saveGreen">Ziel als Grün speichern</button>${getGreen(c,h)?'<button class="del" data-a="delGreen">Grün löschen</button>':''}</div>
-  <p class="mut" id="mm">Tippe auf die Karte, um ein Ziel zu setzen. Gespeicherte Grüns bleiben für diesen Platz bei allen Runden erhalten.</p>`;
+  <div id="map"></div><div class="card"><div id="md"></div><div id="mi" class="mut">Standort wird gesucht …</div></div>
+  <div class="row"><button data-a="saveGreen">Punkt als Grün speichern</button><button class="sec" data-a="clearPt">Punkt entfernen</button></div>
+  ${g?'<button class="full del" style="margin-top:8px" data-a="delGreen">Gespeichertes Grün löschen</button>':''}
+  <p class="mut" id="mm">${g?'Tippe auf die Karte, um einen Zwischenpunkt zu setzen. Du siehst dann die Entfernung bis dorthin und von dort zum Grün.':'Für dieses Loch ist noch kein Grün gespeichert: Tippe auf das Grün und wähle „Punkt als Grün speichern". Es bleibt für diesen Platz bei allen Runden erhalten.'}</p>`;
   const mm=document.getElementById('mm');
   if(typeof L==='undefined'){mm.textContent='Die Karte konnte nicht geladen werden (offline oder blockiert).';return}
-  const g=getGreen(c,h);
-  MAP=L.map('map',{maxZoom:19}).setView(g?[g.lat,g.lng]:[51.16,10.45],g?17:6);
+  const G=g?L.latLng(g.lat,g.lng):null;
+  MAP=L.map('map',{maxZoom:19}).setView(G||[51.16,10.45],G?17:6);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'}).addTo(MAP);
-  let me=null,meM=null,tM=null,first=true;
-  const setT=ll=>{MT={lat:ll.lat,lng:ll.lng};if(tM)tM.setLatLng(ll);else tM=L.circleMarker(ll,{radius:8,color:'#fff',weight:2,fillColor:'#d93025',fillOpacity:1}).addTo(MAP);upd()};
-  const upd=()=>{const md=document.getElementById('md');if(!md)return;
-    md.textContent=me&&MT?Math.round(MAP.distance(me,[MT.lat,MT.lng]))+' m':(MT?'Warte auf Standort …':'Ziel antippen')};
-  if(g)setT(L.latLng(g.lat,g.lng));
-  MAP.on('click',e=>setT(e.latlng));
+  let me=null,meM=null,tM=null,first=true,lines=[];
+  if(G)L.circleMarker(G,{radius:11,color:'#fff',weight:3,fillColor:'#16a34a',fillOpacity:1}).addTo(MAP);
+  const line=(a,b,col,dash,m)=>{const l=L.polyline([a,b],{color:col,weight:4,dashArray:dash}).addTo(MAP);
+    if(m!=null)l.bindTooltip(m+' m',{permanent:true,direction:'center',className:'lt'});lines.push(l)};
+  const d=(a,b)=>Math.round(MAP.distance(a,b));
+  const draw=()=>{lines.forEach(l=>MAP.removeLayer(l));lines=[];const md=document.getElementById('md');if(!md)return;
+    const W=MT?L.latLng(MT.lat,MT.lng):null;let html;
+    if(W&&me&&G){line(me,W,'#fbbf24',null,d(me,W));line(W,G,'#ffffff',null,d(W,G));line(me,G,'#ffffff','6 8');
+      html=`<div class="dist">${d(me,W)} m <span class="mut" style="font-size:16px">bis Punkt</span></div><div class="dist" style="font-size:32px">${d(W,G)} m <span class="mut" style="font-size:16px">Punkt → Grün</span></div><div class="mut">direkt zum Grün: ${d(me,G)} m</div>`}
+    else if(me&&G){line(me,G,'#ffffff',null,d(me,G));html=`<div class="dist">${d(me,G)} m</div><div class="mut">bis zum Grün</div>`}
+    else if(W&&me){line(me,W,'#fbbf24',null,d(me,W));html=`<div class="dist">${d(me,W)} m</div><div class="mut">bis zum Punkt</div>`}
+    else if(W&&G){line(W,G,'#ffffff',null,d(W,G));html=`<div class="dist">${d(W,G)} m</div><div class="mut">Punkt → Grün (Standort fehlt noch)</div>`}
+    else html=`<div class="dist">–</div><div class="mut">${G?'Warte auf Standort …':'Punkt auf der Karte antippen'}</div>`;
+    md.innerHTML=html};
+  const setT=ll=>{MT={lat:ll.lat,lng:ll.lng};if(tM)tM.setLatLng(ll);else tM=L.circleMarker(ll,{radius:9,color:'#fff',weight:3,fillColor:'#f59e0b',fillOpacity:1}).addTo(MAP);draw()};
+  MAP.on('click',e=>setT(e.latlng));draw();
   const mi=document.getElementById('mi');
   if(!navigator.geolocation){mi.textContent='Dieser Browser bietet keine Standortabfrage.';return}
   WID=navigator.geolocation.watchPosition(p=>{me=L.latLng(p.coords.latitude,p.coords.longitude);
     if(meM)meM.setLatLng(me);else meM=L.circleMarker(me,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(MAP);
-    if(first&&!g){MAP.setView(me,18);first=false}
-    const el=document.getElementById('mi');if(el)el.textContent='Standort aktiv · Genauigkeit ±'+Math.round(p.coords.accuracy)+' m'+(p.coords.accuracy>25?' (ungenau: draußen mit freier Sicht besser)':'');upd()},
+    if(first&&!G){MAP.setView(me,18)}first=false;
+    const el=document.getElementById('mi');if(el)el.textContent='Standort aktiv · Genauigkeit ±'+Math.round(p.coords.accuracy)+' m'+(p.coords.accuracy>25?' (ungenau: draußen mit freier Sicht besser)':'');draw()},
     err=>{const el=document.getElementById('mi');if(el)el.textContent='Standort nicht verfügbar ('+err.message+'). Erlaube in Safari den Standortzugriff für diese Seite.'},
     {enableHighAccuracy:true,maximumAge:0,timeout:20000});
 }

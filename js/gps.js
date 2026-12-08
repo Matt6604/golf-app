@@ -19,8 +19,8 @@ function showGd(){const e=document.getElementById('gd');if(!e||!GREEN)return;con
   if(GREEN.poly&&GREEN.poly.length){const ds=GREEN.poly.map(q=>d(q[0],q[1]));set('gf',Math.min(...ds)+' m');set('gb',Math.max(...ds)+' m')}else{set('gf','–');set('gb','–')}
   if(a)a.textContent='GPS ±'+Math.round(POS.accuracy)+' m'+(POS.accuracy>25?' · ungenau':'');
   const gc=document.getElementById('gc');
-  if(gc){const eff=typeof wxAdj==='function'?wxAdj(mid):mid,rc=clubFor(eff);gc.innerHTML=rc?`<div class="rec">${eff!==mid?'Gefühlt '+eff+' m (Wind) · ':''}Empfehlung: ${rc.k} (typisch ${rc.avg} m)${rc.short?' – reicht nicht ganz':''}</div>`:'<div class="mut" style="margin-top:8px">Miss Schlagweiten („Schlagweite messen“), dann bekommst du hier eine Schlägerempfehlung.</div>'}}
-function autoHole(){if(V.name!=='play'||!POS)return;const el=document.getElementById('auto');if(!el)return;const r=S.rounds.find(x=>x.id===V.id);if(!r)return;
+  if(gc&&!opt('rec'))gc.innerHTML='';else if(gc){const eff=typeof wxAdj==='function'?wxAdj(mid):mid,rc=clubFor(eff);gc.innerHTML=rc?`<div class="rec">${eff!==mid?'Gefühlt '+eff+' m (Wind) · ':''}Empfehlung: ${rc.k} (typisch ${rc.avg} m)${rc.short?' – reicht nicht ganz':''}</div>`:'<div class="mut" style="margin-top:8px">Miss Schlagweiten („Schlagweite messen“), dann bekommst du hier eine Schlägerempfehlung.</div>'}}
+function autoHole(){if(V.name!=='play'||!POS||!opt('osm'))return;const el=document.getElementById('auto');if(!el)return;const r=S.rounds.find(x=>x.id===V.id);if(!r)return;
   const c=course(r.courseId),om=osmOf(c);if(!om){el.innerHTML='';return}
   const ix=idxs(r);let best=null,bd=40;
   ix.forEach((hh,k)=>{const o=om.holes[hh+1];if(!o||!o.line.length||k===r.cur)return;const d=hav(POS.latitude,POS.longitude,o.line[0][0],o.line[0][1]);if(d<bd){bd=d;best=k}});
@@ -85,13 +85,13 @@ async function cacheTiles(b,onp){const urls=[];
   return urls.length}
 
 function mapView(){
-  const r=S.rounds.find(x=>x.id===V.id),c=course(r.courseId),h=idxs(r)[r.cur],g=getGreen(c,h),sg=savedGreen(c,h),om=osmOf(c);
+  const r=S.rounds.find(x=>x.id===V.id),c=course(r.courseId),h=idxs(r)[r.cur],g=getGreen(c,h),sg=savedGreen(c,h),om=opt('osm')?osmOf(c):null;
   $.innerHTML=`<div class="sp"><button class="back" data-a="resume" data-id="${r.id}">‹ Zurück zum Loch</button><b>Loch ${h+1} · Par ${c.pars[h]}</b></div>
   <div id="map"></div><div class="card"><div id="md"></div><div id="mi" class="mut">Standort wird gesucht …</div></div>
   <div class="row"><button data-a="saveGreen">Punkt als Grün speichern</button><button class="sec" data-a="clearPt">Punkt entfernen</button></div>
   ${sg?'<button class="full del" style="margin-top:8px" data-a="delGreen">Gespeichertes Grün löschen</button>':''}
   <button class="full sec" style="margin-top:8px" data-a="offlineMap">Karte offline speichern</button>
-  <button class="full sec" style="margin-top:8px" data-a="loadOsm">${om?'Lochdaten aus OpenStreetMap aktualisieren':'Lochdaten aus OpenStreetMap laden'}</button>
+  ${opt('osm')?`<button class="full sec" style="margin-top:8px" data-a="loadOsm">${om?'Lochdaten aus OpenStreetMap aktualisieren':'Lochdaten aus OpenStreetMap laden'}</button>`:''}
   ${om&&om.holes[h+1]&&!sg?'<p class="mut">Das Grün stammt aus OpenStreetMap'+({pin:' (Fahnenposition)',poly:' (Mitte der Grünfläche)',line:' (Endpunkt der Lochlinie, grob)'}[om.holes[h+1].green.src]||'')+'. Du kannst es mit „Punkt als Grün speichern“ überschreiben.</p>':''}
   <p class="mut" id="mm">${g?'Tippe auf die Karte, um einen Zwischenpunkt zu setzen. Du siehst dann die Entfernung bis dorthin und von dort zum Grün.':'Für dieses Loch ist noch kein Grün gespeichert: Tippe auf das Grün und wähle „Punkt als Grün speichern". Es bleibt für diesen Platz bei allen Runden erhalten.'}</p>`;
   const mm=document.getElementById('mm');

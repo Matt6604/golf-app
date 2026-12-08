@@ -33,13 +33,13 @@ function playHeading(){ // Spielrichtung des aktuellen Lochs
   if(POS&&GREEN)return bearing(POS.latitude,POS.longitude,GREEN.lat,GREEN.lng);return null}
 function wxPlace(){if(POS)return[POS.latitude,POS.longitude];if(GREEN)return[GREEN.lat,GREEN.lng];return null}
 function wxComp(){if(!WX)return null;const hd=playHeading();if(hd==null)return{head:null};const a=(WX.dir-hd+360)%360*Math.PI/180;return{head:WX.speed*Math.cos(a),cross:WX.speed*Math.sin(a)}}
-function wxAdj(d){const c=wxComp();if(!c||c.head==null)return d;const f=c.head>0?c.head*0.0063:c.head*0.0031;return Math.round(d*(1+f))}
+function wxAdj(d){if(!opt('wx'))return d;const c=wxComp();if(!c||c.head==null)return d;const f=c.head>0?c.head*0.0063:c.head*0.0031;return Math.round(d*(1+f))}
 function wxShow(){const el=document.getElementById('wx');if(!el||!WX)return;const [ic,tx]=WXC(WX.code),c=wxComp();
   let w='Wind '+Math.round(WX.speed)+' km/h aus '+dirName(WX.dir)+(WX.gust>WX.speed+8?' (Böen '+Math.round(WX.gust)+')':'');
   let rel='';if(c&&c.head!=null){const hv=Math.round(Math.abs(c.head)),cv=Math.round(Math.abs(c.cross));rel=(hv>=3?(c.head>0?'Gegenwind ':'Rückenwind ')+hv+' km/h':'kaum Längswind')+(cv>=3?' · Seitenwind von '+(c.cross>0?'rechts':'links')+' '+cv+' km/h':'')}
   el.innerHTML=`<div class="card wxc"><span class="ic">${ic}</span><div><b>${Math.round(WX.temp)} °C · ${tx}</b><div class="mut">${w}${rel?'<br>'+rel:''}</div></div></div>`;
   if(typeof showGd==='function')showGd()}
-async function wxUpdate(){const p=wxPlace();if(!p)return;
+async function wxUpdate(){if(!opt('wx'))return;const p=wxPlace();if(!p)return;
   if(WX&&Date.now()-WX.t<10*60e3&&Math.abs(WX.lat-p[0])<.02&&Math.abs(WX.lng-p[1])<.03){wxShow();return}
   if(WX&&WX.busy)return;const prev=WX;WX={...(prev||{}),busy:true};
   try{const la=p[0].toFixed(2),lo=p[1].toFixed(2); // gerundet: nur ca. 1 km genau an den Dienst
@@ -73,3 +73,7 @@ XACT.hcDel=(t)=>{S.hcm.splice(+t.dataset.v,1);save();render()};
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset)return;
   if(t.dataset.hc){const r=(S.hcm||[])[+t.dataset.i];if(!r)return;r[t.dataset.hc]=t.value===''?'':parseFloat(t.value);save();const el=document.getElementById('hcres');if(el)el.innerHTML=hcRes()}
   else if(t.id==='hci'){V.hi=t.value;const el=document.getElementById('hct');if(el)el.innerHTML=hcTable(t.value)}});
+
+// ---------- Einstellungen: Funktionen ein-/ausblenden ----------
+XACT.opt=t=>{S.opts=S.opts||{};const k=t.dataset.v;S.opts[k]=!opt(k);save();render()};
+XACT.preset=t=>{setPreset(t.dataset.v);save();render()};

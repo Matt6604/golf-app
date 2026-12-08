@@ -84,7 +84,7 @@ document.addEventListener('click',e=>{
     default:if(XACT[a])XACT[a](t,id,a);
   }
 });
-function syncNew(){const o=V.o;if(!o)return;const g=i=>document.getElementById(i);if(g('rc')){o.courseId=g('rc').value;o.date=g('rd').value;o.hcp=g('rh').checked;o.pl=g('rp').value}}
+function syncNew(){const o=V.o;if(!o)return;const g=i=>document.getElementById(i);if(g('rc')){o.courseId=g('rc').value;o.date=g('rd').value;o.hcp=g('rh').checked;if(g('rp'))o.pl=g('rp').value}}
 let toastT;function alert_(m,ms){let d=document.getElementById('toast');if(!d){d=document.createElement('div');d.id='toast';d.style.cssText='position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:#17231b;color:#fff;padding:12px 14px;border-radius:12px;text-align:center';document.body.appendChild(d)}
   d.textContent=m;d.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>d.style.display='none',ms||3500)}
 

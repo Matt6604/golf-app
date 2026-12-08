@@ -81,4 +81,23 @@ ok('Handicap-Rechner: manuelle Runden und Spielvorgabe',()=>{const c=boot({});ru
   const idx=run(c,'manualIdx().idx');assert.ok(Math.abs(idx-(113/130*18-2))<0.06,String(idx));
   assert.strictEqual(run(c,'courseHcp(18.4,125,71.2,72)'),Math.round(18.4*125/113+(71.2-72)));
   run(c,"V={name:'hcp'};render()");assert.ok(run(c,'$.innerHTML').includes('Spielvorgabe'))});
+
+ok('Einfach-Modus blendet Funktionen aus, Daten bleiben erhalten',()=>{const c=boot({});run(c,fullState);
+  run(c,'S.rounds[0].cur=0');const before=run(c,'JSON.stringify([S.rounds,S.shots,S.greens,S.osm,S.range])');
+  run(c,"setPreset('simple');save();S.rounds[0].cur=0;V={name:'play',id:'r1'};render()");const play=run(c,'$.innerHTML');
+  for(const t of ['Putts','Fairway getroffen','Strafschläge','Schläge tracken','Flight','Stableford','id="wx"'])assert.ok(!play.includes(t),'sichtbar: '+t);
+  assert.ok(play.includes('Birdie')&&play.includes('Weiter'));
+  run(c,"V={name:'stats'};render()");const st=run(c,'$.innerHTML');
+  for(const t of ['Ø Putts','Strafschläge pro','Up-and-down','Schläger<'])assert.ok(!st.includes(t),'sichtbar: '+t);
+  run(c,"V={name:'home'};render()");assert.ok(!run(c,'$.innerHTML').includes('Range-Training'));
+  run(c,"V={name:'newRound'};render()");assert.ok(!run(c,'$.innerHTML').includes('Mitspieler'));
+  run(c,"V={name:'card',id:'r1'};render()");assert.ok(!run(c,'$.innerHTML').includes('Anna'));
+  assert.strictEqual(run(c,'JSON.stringify([S.rounds,S.shots,S.greens,S.osm,S.range])'),before);
+  // Roundtrip behält die Einstellung, Alles stellt alles wieder her
+  const d=boot({});run(d,`S=normalize(JSON.parse(${JSON.stringify(run(c,'JSON.stringify(S)'))}));migrate()`);assert.strictEqual(run(d,"opt('putts')"),false);
+  run(c,"setPreset('all');S.rounds[0].cur=0;V={name:'play',id:'r1'};render()");const all=run(c,'$.innerHTML');
+  for(const t of ['Putts','Strafschläge','Schläge tracken','Flight'])assert.ok(all.includes(t),'fehlt: '+t);
+  run(c,"V={name:'data'};render()");assert.ok(run(c,'$.innerHTML').includes('Funktionen'));
+  run(c,"XACT.opt({dataset:{v:'wx'}})");assert.strictEqual(run(c,"opt('wx')"),false);run(c,"XACT.opt({dataset:{v:'wx'}})");assert.strictEqual(run(c,"opt('wx')"),true)});
+ok('Standard (ohne Einstellungen) zeigt alle Funktionen',()=>{const c=boot({});run(c,fullState);assert.ok(['sf','putts','pen','track','rec','wx','osm','flight','range'].every(k=>run(c,`opt('${k}')`)))});
 console.log(n+' Tests bestanden');

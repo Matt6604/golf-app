@@ -1,5 +1,5 @@
 const ICON={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',stats:'<path d="M5 20V11M12 20V4M19 20v-6"/>',courses:'<path d="M7 21V3M7 4h11l-2.5 4L18 12H7"/>',data:'<path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v3h16v-3"/>'};
-const TABS=[['home','Start'],['stats','Statistik'],['courses','Plätze'],['data','Daten']];
+const TABS=[['home','Start'],['stats','Statistik'],['courses','Plätze'],['data','Mehr']];
 function tabs(){const el=document.getElementById('tabs');if(!el)return;const show=['home','stats','courses','data'].includes(V.name);
   el.style.display=show?'flex':'none';document.body.classList.toggle('hastabs',show);
   el.innerHTML=TABS.map(([k,l])=>`<button class="tab ${V.name===k?'on':''}" data-a="${k}"><svg viewBox="0 0 24 24">${ICON[k]}</svg><span>${l}</span></button>`).join('')}
@@ -10,7 +10,7 @@ function home(){
   $.innerHTML=`<div class="top"><div><div class="top-s">Golf-Scorekarte</div><div class="top-t">${A0.idx==null?'Willkommen':'Handicap-Index'}</div></div>${A0.idx==null?'<div class="top-n">⛳</div>':'<div class="top-n">'+A0.idx.toFixed(1)+'</div>'}</div>
   ${open.map(r=>{const s=stats(r);return`<div class="card"><div class="sp"><div><div class="mut">Laufende Runde</div><div style="font-weight:800;font-size:20px">${roundTitle(r)}</div><div class="mut">${fmtD(r.date)} · ${s.n}/${s.total} Löcher</div></div><div class="pbig">${s.n?sgn(s.diff):'–'}</div></div><div class="progress"><i style="width:${100*s.n/s.total}%"></i></div><div class="row" style="margin-top:14px"><button data-a="resume" data-id="${r.id}">Fortführen</button><button class="del" style="flex:none;min-width:110px" data-a="delRound" data-id="${r.id}">Löschen</button></div></div>`}).join('')}
   <button class="full cta" data-a="newRound" ${S.courses.length?'':'disabled'}>⛳ Neue Runde starten</button>
-  <button class="full sec" style="margin-top:10px" data-a="range">🎯 Range-Training</button>
+  ${opt('range')?'<button class="full sec" style="margin-top:10px" data-a="range">🎯 Range-Training</button>':''}
   ${S.courses.length?'':'<p class="empty">Lege zuerst unter „Plätze“ einen Golfplatz an.</p>'}
   ${done.length?'<h2>Letzte Runden</h2>'+done.slice(0,10).map(r=>{const s=stats(r);return`<div class="card sp" data-a="card" data-id="${r.id}"><div><div style="font-weight:700">${roundTitle(r)}</div><div class="mut">${fmtD(r.date)}${r.others&&r.others.length?' · mit '+r.others.map(o=>esc(o.name)).join(', '):''}</div><span class="tag">${r.hcp?'Handicap':'ohne HCP'}</span></div><div><div class="pbig">${sgn(s.diff)}</div><div class="mut" style="text-align:right">${s.sum} Schläge</div></div></div>`}).join(''):(open.length?'':'<p class="empty">Noch keine Runde gespielt.<br>Starte oben deine erste Runde.</p>')}`;
 }
@@ -43,8 +43,8 @@ function newRound(){
   <label>Datum</label><input id="rd" type="date" value="${o.date}">
   <label>Löcher</label><div class="seg"><button data-a="holes" data-v="9" class="${o.holes===9?'on':''}">9 Loch</button><button data-a="holes" data-v="18" class="${o.holes===18?'on':''}">18 Loch</button></div>
   ${o.holes===9?`<label>Welche 9?</label><div class="seg"><button data-a="nine" data-v="front" class="${o.nine==='front'?'on':''}">Vordere (1–9)</button><button data-a="nine" data-v="back" class="${o.nine==='back'?'on':''}">Hintere (10–18)</button></div>`:''}
-  <label>Mitspieler (optional, mit Komma getrennt, max. 3)</label><input id="rp" value="${esc(o.pl||'')}" placeholder="z. B. Anna, Ben">
-  <label>Spielmodus im Flight (bei Mitspielern)</label><div class="seg">${[['stroke','Zählspiel'],['stableford','Stableford'],['match','Lochspiel']].map(([k,l])=>`<button data-a="mode" data-v="${k}" class="${(o.mode||'stroke')===k?'on':''}">${l}</button>`).join('')}</div>
+  ${opt('flight')?`<label>Mitspieler (optional, mit Komma getrennt, max. 3)</label><input id="rp" value="${esc(o.pl||'')}" placeholder="z. B. Anna, Ben">
+  <label>Spielmodus im Flight (bei Mitspielern)</label><div class="seg">${[['stroke','Zählspiel'],['stableford','Stableford'],['match','Lochspiel']].map(([k,l])=>`<button data-a="mode" data-v="${k}" class="${(o.mode||'stroke')===k?'on':''}">${l}</button>`).join('')}</div>`:''}
   <label class="chk"><input id="rh" type="checkbox" ${o.hcp?'checked':''}><span style="color:var(--ink);font-size:16px">Runde ist handicap-relevant</span></label>
   <button class="full" style="margin-top:20px" data-a="startRound">Runde starten</button>`;
 }
@@ -61,30 +61,30 @@ function flightHtml(r,ix,c,idx){const all=[0,...r.others.map((_,k)=>k+1)],mode=r
     return`<tr><td style="text-align:left">${esc(plName(r,k))}</td><td>${nn}/${ix.length}</td><td><b>${ex}</b></td></tr>`}).join('');
   return`<div class="card"><b>Flight · ${({match:'Lochspiel',stableford:'Stableford',stroke:'Zählspiel'})[mode]}</b><table style="margin-top:6px"><tr><th style="text-align:left">Spieler</th><th>Löcher</th><th>Stand</th></tr>${rows}</table></div>`}
 function play(){
-  const r=S.rounds.find(x=>x.id===V.id),c=course(r.courseId),ix=idxs(r),i=r.cur,h=ix[i],par=c.pars[h],p=V.p||0,arr=plScores(r,p),s=arr[i];
+  const r=S.rounds.find(x=>x.id===V.id),c=course(r.courseId),ix=idxs(r),i=r.cur,h=ix[i],par=c.pars[h],p=(opt('flight')&&V.p)||0,arr=plScores(r,p),s=arr[i];
   r.others=r.others||[];r.pen=r.pen||Array(ix.length).fill(0);r.sand=r.sand||Array(ix.length).fill(null);r.putts=r.putts||Array(ix.length).fill(null);r.fw=r.fw||Array(ix.length).fill(null);
   const idx=calcAll().idx,sk=(p===0&&idx!=null)?strokesFor(r,idx):null,si=(c.si||[])[h];
   let sum=0,pp=0,n=0;ix.forEach((hh,k)=>{if(arr[k]!=null){sum+=arr[k];pp+=c.pars[hh];n++}});
   const sf=stableford(r,arr,p===0?idx:null),pts=sc=>sc==null?null:Math.max(0,2+par+(sk?sk[i]:0)-sc);
   const pt=r.putts[i],fw=r.fw[i],g=getGreen(c,h),sg=savedGreen(c,h),om=osmOf(c);
   GREEN=g?{lat:g.lat,lng:g.lng,poly:(!sg&&om&&om.holes[h+1]&&om.holes[h+1].gpoly)||null}:null;
-  const all=[0,...r.others.map((_,k)=>k+1)],hs=(S.shots||[]).filter(s=>s.r===r.id&&s.h===h);
+  const all=[0,...r.others.map((_,k)=>k+1)],fl=opt('flight')&&r.others.length>0,hs=(S.shots||[]).filter(s=>s.r===r.id&&s.h===h);
   $.innerHTML=`<div class="sp"><button class="back" data-a="home">‹ Start</button><span class="mut">${roundTitle(r)}</span></div>
-  <div id="auto"></div><div id="wx"></div>
+  <div id="auto"></div>${opt('wx')?'<div id="wx"></div>':''}
   <div class="chips">${ix.map((hh,k)=>`<button class="chip ${k===i?'on':arr[k]!=null?'done':''}" data-a="jump" data-v="${k}">${hh+1}</button>`).join('')}</div>
-  ${r.others.length?`<div class="seg" style="margin-bottom:10px">${all.map(k=>`<button data-a="pl" data-v="${k}" class="${k===p?'on':''}">${esc(plName(r,k))}</button>`).join('')}</div>`:''}
+  ${fl?`<div class="seg" style="margin-bottom:10px">${all.map(k=>`<button data-a="pl" data-v="${k}" class="${k===p?'on':''}">${esc(plName(r,k))}</button>`).join('')}</div>`:''}
   <div class="hdr"><div class="hdr-top"><div><div class="hdr-s">${esc(plName(r,p))} · Loch</div><div class="hdr-h">${h+1}</div></div><div class="hdr-r">Par ${par}<small>${si?'Stroke Index '+si:''}${sk&&sk[i]?' · '+sk[i]+' Vorgabe'+(sk[i]>1?'schläge':'schlag'):''}</small></div></div>
-  <div class="hdr-f"><div>Runde<b>${n?sgn(sum-pp):'–'}</b></div><div>Stableford ${sf.hasNet?'netto':'brutto'}<b>${sf.hasNet?sf.net:sf.gross} Pkt</b></div><div>Dieses Loch<b>${s==null?'–':(pts(s)+' Pkt')}</b></div></div></div>
+  <div class="hdr-f"><div>Runde<b>${n?sgn(sum-pp):'–'}</b></div>${opt('sf')?`<div>Stableford ${sf.hasNet?'netto':'brutto'}<b>${sf.hasNet?sf.net:sf.gross} Pkt</b></div><div>Dieses Loch<b>${s==null?'–':(pts(s)+' Pkt')}</b></div>`:''}</div></div>
   ${g?`<div class="card"><div class="sp"><b>Entfernung zum Grün</b><span id="ga" class="mut"></span></div><div class="grid3"><div><div class="k">Vorne</div><div id="gf" class="v">–</div></div><div class="mid"><div class="k">Mitte</div><div id="gd" class="v" data-lat="${g.lat}" data-lng="${g.lng}">…</div></div><div><div class="k">Hinten</div><div id="gb" class="v">–</div></div></div><div id="gc"></div></div>`:''}
   <div class="card"><div class="step"><button class="sec" data-a="dec" aria-label="Weniger">−</button><div class="big ${s==null?'':s<par?'u':s>par+1?'o':''}">${s==null?'–':s}</div><button data-a="inc" aria-label="Mehr">+</button></div>
   <div class="mut" style="text-align:center;font-weight:700;min-height:24px">${s==null?'Tippe +/− oder unten eine Schnellwahl':scoreName(s,par)}</div>
   <div class="quickrow">${[['Birdie',-1],['Par',0],['Bogey',1],['Doppel',2]].map(([l,d])=>`<button class="quick ${s===par+d?'on':''}" data-a="q" data-v="${d}"><b>${Math.max(1,par+d)}</b><span>${l}</span></button>`).join('')}</div></div>
-  ${p===0?`<div class="card"><div class="sp"><b>Putts</b><div class="row sm"><button class="sec" data-a="pdec">−</button><b style="min-width:34px;text-align:center;font-size:26px">${pt==null?'–':pt}</b><button class="sec" data-a="pinc">+</button></div></div>
-  ${par>=4?`<div class="sp" style="margin-top:12px"><b>Fairway getroffen</b><div class="seg" style="min-width:160px"><button data-a="fw" data-v="1" class="${fw===true?'on':''}">Ja</button><button data-a="fw" data-v="0" class="${fw===false?'on':''}">Nein</button></div></div>`:''}
+  ${p===0&&(opt('putts')||opt('pen'))?`<div class="card">${opt('putts')?`<div class="sp"><b>Putts</b><div class="row sm"><button class="sec" data-a="pdec">−</button><b style="min-width:34px;text-align:center;font-size:26px">${pt==null?'–':pt}</b><button class="sec" data-a="pinc">+</button></div></div>
+  ${par>=4?`<div class="sp" style="margin-top:12px"><b>Fairway getroffen</b><div class="seg" style="min-width:160px"><button data-a="fw" data-v="1" class="${fw===true?'on':''}">Ja</button><button data-a="fw" data-v="0" class="${fw===false?'on':''}">Nein</button></div></div>`:''}`:''}${opt('pen')?`
   <div class="sp" style="margin-top:12px"><b>Strafschläge</b><div class="row sm"><button class="sec" data-a="xdec">−</button><b style="min-width:34px;text-align:center;font-size:26px">${r.pen[i]||0}</b><button class="sec" data-a="xinc">+</button></div></div>
-  <div class="sp" style="margin-top:12px"><b>Im Bunker gewesen</b><div class="seg" style="min-width:160px"><button data-a="sand" data-v="1" class="${r.sand[i]===true?'on':''}">Ja</button><button data-a="sand" data-v="0" class="${r.sand[i]===false?'on':''}">Nein</button></div></div></div>`:''}
-  ${r.others.length?flightHtml(r,ix,c,idx):''}
-  ${p===0?`<details class="card" ${(S.pend||V.trk)?'open':''}><summary>📍 Schläge tracken${hs.length?' · '+hs.length+' auf diesem Loch':''}</summary>
+  <div class="sp" style="margin-top:12px"><b>Im Bunker gewesen</b><div class="seg" style="min-width:160px"><button data-a="sand" data-v="1" class="${r.sand[i]===true?'on':''}">Ja</button><button data-a="sand" data-v="0" class="${r.sand[i]===false?'on':''}">Nein</button></div></div>`:''}</div>`:''}
+  ${fl?flightHtml(r,ix,c,idx):''}
+  ${p===0&&opt('track')?`<details class="card" ${(S.pend||V.trk)?'open':''}><summary>📍 Schläge tracken${hs.length?' · '+hs.length+' auf diesem Loch':''}</summary>
   <div class="pill">${CLUBS.map(k=>`<button class="${k===(S.lastClub||'Driver')?'on':''}" data-a="club" data-v="${k}">${k}</button>`).join('')}</div>
   <div class="mut" style="margin-bottom:10px">${S.pend?'Läuft: <b>'+esc(S.pend.club)+'</b> von Loch '+(S.pend.h+1)+'. Geh zum Ball und tippe unten.':'Stell dich an den Ball, wähle den Schläger und tippe „Schlag starten“.'}</div>
   ${S.pend?`<button class="full" data-a="shot" data-v="next">Nächster Schlag von hier (${esc(S.lastClub||'Driver')})</button><div class="row" style="margin-top:8px"><button class="sec" data-a="shot" data-v="end">Ball liegt hier: beenden</button><button class="del" style="flex:none;min-width:110px" data-a="shotCancel">Verwerfen</button></div>`:`<button class="full" data-a="shot" data-v="start">Schlag starten (${esc(S.lastClub||'Driver')})</button>`}
@@ -99,7 +99,7 @@ function play(){
 function scoreName(s,p){if(s===1)return'Hole-in-one!';const d=s-p;return d<=-3?'Albatros':d===-2?'Eagle':d===-1?'Birdie':d===0?'Par':d===1?'Bogey':d===2?'Doppelbogey':'+'+d}
 
 function card(){
-  const r=S.rounds.find(x=>x.id===(V.id)),c=course(r.courseId),ix=idxs(r),st=stats(r),oth=r.others||[],idx=calcAll().idx;
+  const r=S.rounds.find(x=>x.id===(V.id)),c=course(r.courseId),ix=idxs(r),st=stats(r),oth=opt('flight')?(r.others||[]):[],idx=calcAll().idx;
   const cls=(s,p)=>s===1||s-p<=-1?'e':s-p===1?'b':s-p>=2?'d':'';
   const all=[{n:'Ich',sc:r.scores},...oth.map(o=>({n:o.name,sc:o.scores}))];
   const rows=ix.map((h,i)=>`<tr><td>${h+1}</td><td>${c.pars[h]}</td>${all.map(a=>a.sc[i]==null?'<td></td>':`<td class="${cls(a.sc[i],c.pars[h])}">${a.sc[i]}</td>`).join('')}</tr>`).join('');
@@ -134,7 +134,7 @@ function holeTable(fin){const groups={};fin.forEach(r=>{const c=course(r.courseI
   fin.filter(r=>gk(course(r.courseId))===g).forEach(r=>{const cc=course(r.courseId);idxs(r).forEach((hh,i)=>{const sc=r.scores[i];if(sc==null)return;const R=rows[hh],par=cc.pars[hh];R.n++;R.sum+=sc;R.pd+=sc-par;const q=r.putts&&r.putts[i];if(q!=null){R.pn++;R.pu+=q;R.gn++;if(sc-q<=par-2)R.gir++}if(r.fw&&r.fw[i]!=null&&par>=4){R.fn++;if(r.fw[i])R.fw++}})});
   const worst=Math.max(...rows.map(R=>R.n?R.pd/R.n:-9));
   return`<h2>Löcher im Vergleich</h2>${ids.length>1?`<div class="pill">${ids.map(x=>`<button class="${x===cur?'on':''}" data-a="scSel" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>`:`<p class="mut" style="margin:0 4px 8px">${esc(cur.name)}</p>`}
-  <div class="card"><table><tr><th>Loch</th><th>Par</th><th>Ø</th><th>± Par</th><th>Putts</th><th>FW</th><th>GIR</th></tr>${rows.map((R,i)=>R.n?`<tr><td>${i+1}</td><td>${c0.pars[i]}</td><td>${(R.sum/R.n).toFixed(1)}</td><td class="${R.pd/R.n>=worst-.01&&worst>0.3?'d':R.pd/R.n<=0?'e':''}">${sgn(Math.round(R.pd/R.n*10)/10)}</td><td>${R.pn?(R.pu/R.pn).toFixed(1):'–'}</td><td>${R.fn?Math.round(100*R.fw/R.fn)+'%':'–'}</td><td>${R.gn?Math.round(100*R.gir/R.gn)+'%':'–'}</td></tr>`:`<tr><td>${i+1}</td><td>${c0.pars[i]}</td><td colspan="5" class="mut">–</td></tr>`).join('')}</table><p class="mut">Rot markiert dein schwierigstes Loch. Putts, FW und GIR erscheinen, sobald du sie eingetragen hast.</p></div>`}
+  <div class="card"><table class="${opt('putts')?'':'nopx'}"><tr><th>Loch</th><th>Par</th><th>Ø</th><th>± Par</th><th>Putts</th><th>FW</th><th>GIR</th></tr>${rows.map((R,i)=>R.n?`<tr><td>${i+1}</td><td>${c0.pars[i]}</td><td>${(R.sum/R.n).toFixed(1)}</td><td class="${R.pd/R.n>=worst-.01&&worst>0.3?'d':R.pd/R.n<=0?'e':''}">${sgn(Math.round(R.pd/R.n*10)/10)}</td><td>${R.pn?(R.pu/R.pn).toFixed(1):'–'}</td><td>${R.fn?Math.round(100*R.fw/R.fn)+'%':'–'}</td><td>${R.gn?Math.round(100*R.gir/R.gn)+'%':'–'}</td></tr>`:`<tr><td>${i+1}</td><td>${c0.pars[i]}</td><td colspan="5" class="mut">–</td></tr>`).join('')}</table><p class="mut">Rot markiert dein schwierigstes Loch. Putts, FW und GIR erscheinen, sobald du sie eingetragen hast.</p></div>`}
 function shotStats(){const sh=S.shots||[];if(!sh.length)return'';
   const rows=CLUBS.map(k=>{const a=sh.filter(s=>s.club===k).map(s=>s.m).sort((x,y)=>x-y);if(!a.length)return null;const n=a.length,avg=a.reduce((x,y)=>x+y,0)/n,med=n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2,sd=Math.sqrt(a.reduce((x,y)=>x+(y-avg)**2,0)/n);return{k,n,avg,med,mx:a[n-1],mn:a[0],sd}}).filter(Boolean);
   const top=Math.max(...rows.map(r=>r.mx));
@@ -170,22 +170,26 @@ function statsView(){
   <div class="sp"><span>Eagle oder besser / Birdie</span><b>${pc(cnt.e)} / ${pc(cnt.b)}</b></div>
   <div class="sp"><span>Par</span><b>${pc(cnt.p)}</b></div>
   <div class="sp"><span>Bogey / Doppelbogey+</span><b>${pc(cnt.bo)} / ${pc(cnt.d)}</b></div>
-  <div class="sp"><span>Ø Putts pro 18 Loch</span><b>${pu.length?(pu.reduce((a,b)=>a+b,0)/pu.length).toFixed(1):'–'}</b></div>
-  <div class="sp"><span>Grün in Regulation</span><b>${gn?Math.round(100*gi/gn)+' %':'–'}</b></div>
-  <div class="sp"><span>Fairways getroffen</span><b>${fn?Math.round(100*fh/fn)+' %':'–'}</b></div>
-  <div class="sp"><span>Strafschläge pro 18 Loch</span><b>${pnR?(pnT/pnR).toFixed(1):'–'}</b></div>
-  <div class="sp"><span>Up-and-down (Scrambling)</span><b>${sg?Math.round(100*su/sg)+' %':'–'}</b></div>
-  <div class="sp"><span>Bunker getroffen / Sand-Saves</span><b>${sn?Math.round(100*sy/sn)+' %':'–'} / ${sy?Math.round(100*sv/sy)+' %':'–'}</b></div>`:'<p class="mut">Noch keine beendete Runde.</p>'}</div>
+  ${opt('putts')?`<div class="sp"><span>Ø Putts pro 18 Loch</span><b>${pu.length?(pu.reduce((a,b)=>a+b,0)/pu.length).toFixed(1):'–'}</b></div>`:''}
+  ${opt('putts')?`<div class="sp"><span>Grün in Regulation</span><b>${gn?Math.round(100*gi/gn)+' %':'–'}</b></div>`:''}
+  ${opt('putts')?`<div class="sp"><span>Fairways getroffen</span><b>${fn?Math.round(100*fh/fn)+' %':'–'}</b></div>`:''}
+  ${opt('pen')?`<div class="sp"><span>Strafschläge pro 18 Loch</span><b>${pnR?(pnT/pnR).toFixed(1):'–'}</b></div>`:''}
+  ${opt('putts')?`<div class="sp"><span>Up-and-down (Scrambling)</span><b>${sg?Math.round(100*su/sg)+' %':'–'}</b></div>`:''}
+  ${opt('pen')?`<div class="sp"><span>Bunker getroffen / Sand-Saves</span><b>${sn?Math.round(100*sy/sn)+' %':'–'} / ${sy?Math.round(100*sv/sy)+' %':'–'}</b></div>`:''}`:'<p class="mut">Noch keine beendete Runde.</p>'}</div>
   ${Object.keys(per).length?`<h2>Pro Platz</h2><div class="card"><table><tr><th style="text-align:left">Platz</th><th>Runden</th><th>Ø (18)</th><th>Best</th></tr>${Object.entries(per).map(([id,p])=>`<tr><td style="text-align:left">${esc(course(id).name)}</td><td>${p.n}</td><td>${p.m?(p.tot/p.m).toFixed(1):'–'}</td><td>${p.best??'–'}</td></tr>`).join('')}</table></div>`:''}
   ${roundsChart(fin)}
   ${holeTable(fin)}
-  ${shotStats()}
+  ${opt('track')?shotStats():''}
   <p class="mut">Berechnung nach WHS, vereinfacht: Course Handicap mit Index und Slope, Netto-Doppelbogey je Loch (ohne Index: Par + 5), Differential = 113/Slope × (AGS − Course Rating). Ohne Playing Conditions Calculation, ohne Soft- und Hard-Cap. 9-Loch-Runden: Rating halbiert; zwei 9-Loch-Runden ergeben zusammen ein 18-Loch-Differential, mit vorhandenem Index wird der Erwartungswert (0,52 × Index + 1,2) addiert. Das ist keine offizielle Handicap-Führung.</p>`;
 }
 
 function dataView(){
-  $.innerHTML=`<button class="back" data-a="home">‹ Zurück</button><h1>Daten sichern</h1>
-  <p class="mut">Alle Plätze, Grüns, Lochdaten und Runden liegen nur in diesem Browser. Lochdaten © OpenStreetMap-Mitwirkende (ODbL). Sichere sie ab und zu: Kopiere den Text und speichere ihn in Notizen.</p>
+  const allOn=OPTS.every(([k])=>opt(k)),allOff=OPTS.every(([k])=>!opt(k));
+  $.innerHTML=`<h1>Mehr</h1>
+  <h2>Funktionen</h2><div class="card"><div class="seg"><button data-a="preset" data-v="simple" class="${allOff?'on':''}">Einfach</button><button data-a="preset" data-v="all" class="${allOn?'on':''}">Alles</button></div>
+  ${OPTS.map(([k,l,d])=>`<div class="opt"><div><b>${l}</b><div class="mut" style="font-size:14px">${d}</div></div><button class="sw ${opt(k)?'on':''}" data-a="opt" data-v="${k}" aria-pressed="${opt(k)}" aria-label="${l}"></button></div>`).join('')}
+  <p class="mut">„Einfach“ zeigt nur Scorekarte, Handicap, Statistik und Karte. Ausgeblendetes bleibt in deinen Daten erhalten und erscheint wieder, sobald du es einschaltest.</p></div>
+  <h2>Daten sichern</h2><p class="mut">Alle Plätze, Grüns, Lochdaten und Runden liegen nur in diesem Browser. Lochdaten © OpenStreetMap-Mitwirkende (ODbL). Sichere sie ab und zu: Kopiere den Text und speichere ihn in Notizen.</p>
   <label>Sicherung (Export)</label><textarea id="exp" readonly>${esc(JSON.stringify(S))}</textarea>
   <button class="full" style="margin-top:10px" data-a="copyData">Text kopieren</button>
   <h2>Wiederherstellen</h2><textarea id="imp" placeholder="Gesicherten Text hier einfügen"></textarea>

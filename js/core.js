@@ -6,7 +6,7 @@ function normalize(d){d=d&&typeof d==='object'?d:{};
   d.rounds.forEach(r=>{const n=r.scores.length;r.others=Array.isArray(r.others)?r.others:[];
     ['putts','fw','sand'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=Array(n).fill(null)});
     if(!Array.isArray(r.pen))r.pen=Array(n).fill(0);r.mode=r.mode||'stroke';r.cur=Math.max(0,Math.min(r.cur||0,n-1))});
-  d.v=2;return d}
+  d.opts=d.opts&&typeof d.opts==='object'?d.opts:{};d.v=2;return d}
 let S=normalize({});
 try{const r=localStorage.getItem(KEY);if(r)S=normalize(JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -44,6 +44,9 @@ migrate();
 const $=document.getElementById('app');
 let V={name:'home'};   // aktuelle Ansicht
 const VIEWS_X={},XACT={};
+const OPTS=[['sf','Stableford-Punkte live','Punkte im Kopf der Spielansicht'],['putts','Putts, Fairway, Grün in Regulation','Eingabe pro Loch und Statistik'],['pen','Strafschläge und Bunker','Eingabe pro Loch und Statistik'],['track','Schlag-Tracking und Schlägerstatistik','Schlagweiten per GPS messen'],['rec','Schlägerempfehlung','passend zur Entfernung zum Grün'],['wx','Wetter und Wind','Open-Meteo, gefühlte Entfernung'],['osm','OpenStreetMap-Overlay und Loch-Erkennung','Grünflächen, Bunker, Lochwechsel-Hinweis'],['flight','Mitspieler und Spielmodi','Flight-Scorekarte'],['range','Range-Training','Knopf auf dem Startbildschirm']];
+const opt=k=>!(S.opts&&S.opts[k]===false);
+function setPreset(kind){S.opts={};OPTS.forEach(([k])=>{S.opts[k]=kind==='all'})}
 let WL=null;
 async function wake(){try{if('wakeLock' in navigator&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}catch(e){}}
 function unwake(){try{if(WL)WL.release()}catch(e){}WL=null}
